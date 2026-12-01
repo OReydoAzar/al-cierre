@@ -204,8 +204,8 @@ STAT_KEYS = {"rank": "pos", "gamesPlayed": "pj", "wins": "g", "ties": "e", "loss
              "pointsFor": "gf", "pointsAgainst": "gc", "pointDifferential": "dg", "points": "pts"}
 
 
-def fetch_standings(league_id, teams):
-    data = http_get_json(f"{BASE}/v2/sports/soccer/{league_id}/standings")
+def fetch_standings(league_id, teams, query=""):
+    data = http_get_json(f"{BASE}/v2/sports/soccer/{league_id}/standings{query}")
     groups = []
     children = data.get("children") or []
     season = ""
@@ -235,6 +235,20 @@ def fetch_standings(league_id, teams):
     return {"season": season, "groups": groups}
 
 
+def fetch_previous(league_id, current, teams):
+    """Tabla final de la temporada anterior. Argentina juega dos torneos por año (Apertura y Clausura)."""
+    year = int(current["season"][:4]) - 1
+    if league_id != "arg.1":
+        return fetch_standings(league_id, teams, f"?season={year}")
+    groups = []
+    for kind, name in ((1, "Apertura"), (6, "Clausura")):
+        table = fetch_standings(league_id, teams, f"?season={year}&seasontype={kind}")
+        for g in table["groups"]:
+            g["name"] = f"{name} · {g['name']}" if g["name"] else name
+            groups.append(g)
+    return {"season": f"{year} Liga Profesional", "groups": groups}
+
+
 def main():
     now = utcnow()
     months = month_keys(now)
@@ -243,6 +257,7 @@ def main():
     teams = fb.get("teams", {})
     old_st = load_json("standings.json", {"leagues": {}})
     standings = dict(old_st.get("leagues", {}))
+    previous = dict(old_st.get("previous", {}))
     errors = []
     for lg in LEAGUES:
         try:
@@ -256,6 +271,14 @@ def main():
             standings[lg["id"]] = fetch_standings(lg["id"], teams)
         except RuntimeError as e:
             print(f"ERROR tabla {lg['id']}: {e}", file=sys.stderr)
+        try:
+            current = standings.get(lg["id"])
+            if current and current["season"][:4].isdigit():
+                table = fetch_previous(lg["id"], current, teams)
+                if table["groups"]:
+                    previous[lg["id"]] = table
+        except RuntimeError as e:
+            print(f"ERROR tabla anterior {lg['id']}: {e}", file=sys.stderr)
 
     # Limpieza: partidos viejos sin cuotas (nadie pudo apostar) se descartan.
     cutoff = now - dt.timedelta(days=KEEP_DAYS_WITHOUT_ODDS)
@@ -276,7 +299,7 @@ def main():
 
     save_json("football.json", {"updated": iso(now), "failed": errors, "leagues": LEAGUES,
                                 "teams": teams, "events": events})
-    save_json("standings.json", {"updated": iso(now), "leagues": standings})
+    save_json("standings.json", {"updated": iso(now), "leagues": standings, "previous": previous})
     con_cuota = sum(1 for e in events if e.get("odds"))
     print(f"Total: {len(events)} partidos guardados, {con_cuota} con cuota congelada.")
 

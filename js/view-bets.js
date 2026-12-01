@@ -20,6 +20,7 @@ let mode = "simple";
 let stake = "";
 let misFilter = "pend";
 let tablaLg = "arg.1";
+let tablaPrev = false;
 let resLg = "all";
 let charts = [];
 
@@ -317,8 +318,8 @@ function misHtml(ctx) {
 
 function tablasHtml(ctx) {
   const { S } = ctx;
-  const data = S.data.standings.leagues?.[tablaLg];
-  const form = teamForm(S.data.football);
+  const data = (tablaPrev ? S.data.standings.previous : S.data.standings.leagues)?.[tablaLg];
+  const form = tablaPrev ? null : teamForm(S.data.football); // la forma es solo de la temporada en curso
   let body;
   if (!data || !data.groups?.length) {
     body = `<div class="panel"><div class="empty">No hay tabla disponible para esta liga.</div></div>`;
@@ -332,19 +333,23 @@ function tablasHtml(ctx) {
           <td><div class="team">${t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span class="tn">${esc(t.n)}</span></div></td>
           <td class="num">${r.pj ?? ""}</td><td class="num">${r.g ?? ""}</td><td class="num">${r.e ?? ""}</td><td class="num">${r.p ?? ""}</td>
           <td class="num">${r.gf ?? ""}</td><td class="num">${r.gc ?? ""}</td><td class="num ${cls(r.dg || 0)}">${r.dg > 0 ? "+" : ""}${r.dg ?? ""}</td>
-          <td class="num"><b>${r.pts ?? ""}</b></td><td>${formHtml(form.get(r.t))}</td></tr>`;
+          <td class="num"><b>${r.pts ?? ""}</b></td>${form ? `<td>${formHtml(form.get(r.t))}</td>` : ""}</tr>`;
       }).join("");
       return `<div class="panel standings" style="margin-bottom:16px">
         <div class="panel-h"><h3>${esc(g.name || LEAGUE_SHORT[tablaLg])}</h3><span class="sp"></span><span class="faint" style="font-size:12px">${esc(data.season || "")}</span></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Equipo</th><th class="num">PJ</th><th class="num">G</th><th class="num">E</th><th class="num">P</th>
-          <th class="num">GF</th><th class="num">GC</th><th class="num">DG</th><th class="num">Pts</th><th>Forma</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <th class="num">GF</th><th class="num">GC</th><th class="num">DG</th><th class="num">Pts</th>${form ? "<th>Forma</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>
         ${zones.size ? `<div class="zones">${[...zones].map(([d, c]) => `<span><i style="background:${esc(c)}"></i>${esc(d)}</span>`).join("")}</div>` : ""}
       </div>`;
     }).join("");
     if (data.groups.length > 1) body = `<div class="grid-2 even" style="margin-top:0">${body}</div>`;
   }
-  return `<div class="filters">${leagueChips(S, tablaLg, "tlg")}</div>${body}
-    <div class="faint" style="font-size:12px">La forma se calcula con los partidos que el juego tiene guardados (incluye alargue y penales).</div>`;
+  const note = !tablaPrev
+    ? "La forma se calcula con los partidos que el juego tiene guardados (incluye alargue y penales)."
+    : tablaLg === "arg.1" ? "Fase de zonas. El campeón de cada torneo se definió después, en los playoffs." : "Tabla final de la temporada anterior.";
+  return `<div class="filters">${leagueChips(S, tablaLg, "tlg")}<span class="sp"></span>
+      <div class="seg" id="season-seg"><button data-prev="0" class="${!tablaPrev ? "active" : ""}">Temporada actual</button><button data-prev="1" class="${tablaPrev ? "active" : ""}">Anterior</button></div></div>${body}
+    <div class="faint" style="font-size:12px">${note}</div>`;
 }
 
 // ------------------------------------------------------------------ Resultados
@@ -402,6 +407,7 @@ export function render(root, ctx, args) {
   // Filtros de liga
   root.querySelectorAll("[data-lg]").forEach((b) => b.addEventListener("click", () => { league = b.dataset.lg; ctx.rerender(); }));
   root.querySelectorAll("[data-tlg]").forEach((b) => b.addEventListener("click", () => { tablaLg = b.dataset.tlg; ctx.rerender(); }));
+  root.querySelectorAll("#season-seg [data-prev]").forEach((b) => b.addEventListener("click", () => { tablaPrev = b.dataset.prev === "1"; ctx.rerender(); }));
   root.querySelectorAll("[data-rlg]").forEach((b) => b.addEventListener("click", () => { resLg = b.dataset.rlg; ctx.rerender(); }));
   root.querySelectorAll("#show-seg [data-all]").forEach((b) => b.addEventListener("click", () => { showAll = b.dataset.all === "1"; ctx.rerender(); }));
   root.querySelectorAll("#mis-seg [data-f]").forEach((b) => b.addEventListener("click", () => { misFilter = b.dataset.f; ctx.rerender(); }));
