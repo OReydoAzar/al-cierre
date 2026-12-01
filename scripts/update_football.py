@@ -108,10 +108,12 @@ def to_int(x):
 
 
 def month_keys(now):
+    # Dos meses hacia atrás (resultados y forma), el actual y el próximo (partidos con cuota)
     first = now.date().replace(day=1)
     prev = (first - dt.timedelta(days=1)).replace(day=1)
+    prev2 = (prev - dt.timedelta(days=1)).replace(day=1)
     nxt = (first + dt.timedelta(days=32)).replace(day=1)
-    return [d.strftime("%Y%m") for d in (prev, first, nxt)]
+    return [d.strftime("%Y%m") for d in (prev2, prev, first, nxt)]
 
 
 def fetch_scoreboards(league_id, months):

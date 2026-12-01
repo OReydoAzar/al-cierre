@@ -9,6 +9,7 @@ import { EPS, artDateKey, cls, esc, fmtDate, fmtDateTime, fmtDayLong, fmtMoney, 
 
 export const LEAGUE_ORDER = ["arg.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
 export const LEAGUE_SHORT = { "arg.1": "Argentina", "eng.1": "Premier League", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1" };
+const LEAGUE_TINY = { "arg.1": "Argentina", "eng.1": "Premier", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1" };
 const SUBS = [["partidos", "Partidos"], ["mis", "Mis apuestas"], ["tablas", "Tablas"], ["resultados", "Resultados"]];
 
 let sub = "partidos";
@@ -44,10 +45,10 @@ function team(S, id) {
   return S.data.football.teams[id] || { n: "?", s: "?", ab: "", logo: "" };
 }
 
-function teamHtml(S, id, { score = null, form = null, win = false } = {}) {
+function teamHtml(S, id, { score = null, form = null, lose = false } = {}) {
   const t = team(S, id);
   const img = t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`;
-  return `<div class="team">${img}<span class="tn" ${win ? 'style="color:var(--text)"' : ""}>${esc(t.n)}</span>${form ? formHtml(form) : ""}${
+  return `<div class="team">${img}<span class="tn" ${lose ? 'style="color:var(--muted);font-weight:500"' : ""}>${esc(t.n)}</span>${form ? formHtml(form) : ""}${
     score != null ? `<span class="sc">${score}</span>` : ""}</div>`;
 }
 
@@ -121,7 +122,7 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
     right = `<div class="m-closed">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""}` : "Las cuotas aparecen unos días antes del partido"}</div>`;
   }
   return `<div class="match">
-    <div class="m-time"><div class="t">${fmtTime(ko)}</div>${showLeague ? `<div class="lg">${esc(LEAGUE_SHORT[ev.lg] || ev.lg)}</div>` : ""}
+    <div class="m-time"><div class="t">${fmtTime(ko)}</div>${showLeague ? `<div class="lg">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</div>` : ""}
       ${mine.has(ev.id) ? `<div style="margin-top:4px"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
     <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h) })}${teamHtml(S, ev.a, { form: form.get(ev.a) })}</div>
     ${right}
@@ -374,9 +375,9 @@ function resultadosHtml(ctx) {
         <span class="odds-btn wide ${ouWin === "O" ? "won" : ""}"><span class="ol">Más ${lineTxt(o.line)}</span><span class="ov">${fmtOdds(o.o)}</span></span>
         <span class="odds-btn wide ${ouWin === "U" ? "won" : ""}"><span class="ol">Menos ${lineTxt(o.line)}</span><span class="ov">${fmtOdds(o.u)}</span></span></div>` : ""}</div>
         ${e.res.x ? `<div class="m-closed" style="margin-top:6px">Fue a alargue/penales: el 1X2 cuenta como empate</div>` : ""}</div>`;
-    } else right = `<div class="m-closed">${e.res.x ? "Definido en alargue/penales" : "Sin cuotas guardadas"}</div>`;
-    body += `<div class="match"><div class="m-time"><div class="t">${fmtTime(ko)}</div>${resLg === "all" ? `<div class="lg">${esc(LEAGUE_SHORT[e.lg])}</div>` : ""}</div>
-      <div class="m-teams">${teamHtml(S, e.h, { score: e.hs, win: e.hs > e.as })}${teamHtml(S, e.a, { score: e.as, win: e.as > e.hs })}</div>${right}</div>`;
+    } else right = `<div class="m-closed">${e.res.x ? "Definido en alargue/penales" : ""}</div>`;
+    body += `<div class="match res"><div class="m-time"><div class="t">${fmtTime(ko)}</div>${resLg === "all" ? `<div class="lg">${esc(LEAGUE_TINY[e.lg])}</div>` : ""}</div>
+      <div class="m-teams">${teamHtml(S, e.h, { score: e.hs, lose: e.hs < e.as })}${teamHtml(S, e.a, { score: e.as, lose: e.as < e.hs })}</div>${right}</div>`;
   }
   if (!list.length) body = `<div class="empty">No hay resultados recientes para mostrar.</div>`;
   return `<div class="filters">${leagueChips(S, resLg, "rlg")}</div><div class="panel">${body}</div>`;
