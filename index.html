@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Al Cierre · Inversiones y apuestas entre amigos</title>
+  <meta name="description" content="Juego entre amigos: invertí con precios reales de cierre y apostá a fútbol con cuotas de apertura. Sin dinero real.">
+  <meta name="theme-color" content="#0a0e14">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f5b83d'/%3E%3Cpath d='M9 8v16M16 6v20M23 10v12' stroke='%231d1400' stroke-width='2'/%3E%3Crect x='6.5' y='12' width='5' height='8' rx='1' fill='%231d1400'/%3E%3Crect x='13.5' y='9' width='5' height='10' rx='1' fill='%231d1400'/%3E%3Crect x='20.5' y='13' width='5' height='6' rx='1' fill='%231d1400'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="vendor/lightweight-charts.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/inversiones" aria-label="Al Cierre, inicio">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#f5b83d"/>
+        <path d="M9 8v16M16 6v20M23 10v12" stroke="#1d1400" stroke-width="2"/>
+        <rect x="6.5" y="12" width="5" height="8" rx="1" fill="#1d1400"/>
+        <rect x="13.5" y="9" width="5" height="10" rx="1" fill="#1d1400"/>
+        <rect x="20.5" y="13" width="5" height="6" rx="1" fill="#1d1400"/>
+      </svg>
+      <span>Al Cierre<small>inversiones y apuestas entre amigos</small></span>
+    </a>
+    <nav class="tabs" id="tabs">
+      <a href="#/inversiones" data-tab="inversiones">Inversiones</a>
+      <a href="#/apuestas" data-tab="apuestas">Apuestas</a>
+      <a href="#/ranking" data-tab="ranking">Ranking</a>
+      <a href="#/reglas" data-tab="reglas">Cómo se juega</a>
+    </nav>
+    <div class="userbox" id="userbox"></div>
+  </header>
+  <div id="banner"></div>
+  <main id="view">
+    <div class="loading"><div class="spinner"></div>Cargando cotizaciones y partidos…</div>
+  </main>
+  <footer>
+    Juego sin dinero real. Precios de cierre: Yahoo Finance · Fútbol, tablas y cuotas de apertura: ESPN / DraftKings ·
+    Gráficos: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>
+    <span id="footer-updated"></span>
+  </footer>
+  <div id="modal-root"></div>
+</body>
+</html>
