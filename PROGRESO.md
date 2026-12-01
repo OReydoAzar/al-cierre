@@ -29,8 +29,8 @@
 - Motores deterministas (`js/engine-*.js`): recalculan carteras y apuestas desde las acciones + datos.
 
 ## Estado
-- [ ] Scripts de datos (precios, fútbol, tablas)
-- [ ] Motores de cálculo + tests
+- [x] Scripts de datos (precios, fútbol, tablas)
+- [x] Motores de cálculo + tests (node --test tests/engine.test.mjs, 12 OK)
 - [ ] Almacenamiento (local / Supabase) + SQL
 - [ ] UI: Inversiones (velas, órdenes, cartera, rendimiento vs S&P)
 - [ ] UI: Apuestas (partidos, cupón simple/combinada, mis apuestas, tablas, resultados)
@@ -40,4 +40,4 @@
 - [ ] Prueba en navegador headless
 
 ## Próximo paso
-Empezar por los scripts de datos.
+Almacenamiento (js/store.js) + SQL de Supabase, luego UI.
