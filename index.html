@@ -7,6 +7,15 @@
   <meta name="description" content="Juego entre amigos: invertí con precios reales de cierre y apostá a fútbol con cuotas de apertura. Sin dinero real.">
   <meta name="theme-color" content="#0a0e14">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f5b83d'/%3E%3Cpath d='M9 8v16M16 6v20M23 10v12' stroke='%231d1400' stroke-width='2'/%3E%3Crect x='6.5' y='12' width='5' height='8' rx='1' fill='%231d1400'/%3E%3Crect x='13.5' y='9' width='5' height='10' rx='1' fill='%231d1400'/%3E%3Crect x='20.5' y='13' width='5' height='6' rx='1' fill='%231d1400'/%3E%3C/svg%3E">
+  <script>
+    // Tema antes de pintar, para que no parpadee
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("alcierre.theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <link rel="stylesheet" href="css/styles.css">
   <script src="vendor/lightweight-charts.js" defer></script>
   <script type="module" src="js/app.js"></script>
@@ -29,6 +38,7 @@
       <a href="#/ranking" data-tab="ranking">Ranking</a>
       <a href="#/reglas" data-tab="reglas">Cómo se juega</a>
     </nav>
+    <button class="btn sm ghost" id="theme-btn" type="button"></button>
     <div class="userbox" id="userbox"></div>
   </header>
   <div id="banner"></div>

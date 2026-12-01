@@ -1,12 +1,13 @@
 // Envoltorios de TradingView Lightweight Charts (v4) con el tema del juego.
 
-const THEME = {
-  text: "#8f9aad",
-  grid: "#182131",
-  border: "#222c3d",
-  up: "#22c55e",
-  down: "#f05252",
+const PALETTES = {
+  dark: { text: "#8f9aad", grid: "#182131", border: "#222c3d", up: "#22c55e", down: "#f05252", zero: "#3a4864", track: "#1b2434" },
+  light: { text: "#586377", grid: "#edf0f5", border: "#d5dbe6", up: "#16a34a", down: "#dc2626", zero: "#aab4c6", track: "#e6eaf2" },
 };
+let THEME = PALETTES.dark;
+function syncTheme() {
+  THEME = PALETTES[document.documentElement.dataset.theme] || PALETTES.dark;
+}
 
 function LWC() {
   if (!window.LightweightCharts) throw new Error("No se cargó la librería de gráficos");
@@ -14,6 +15,7 @@ function LWC() {
 }
 
 function baseOptions(extra = {}) {
+  syncTheme();
   return {
     autoSize: true,
     layout: { background: { type: "solid", color: "transparent" }, textColor: THEME.text, fontSize: 11,
@@ -103,7 +105,7 @@ export function lineChart(el, seriesList, { percent = true, baseline = true } = 
     const ls = chart.addLineSeries({ color: s.color, lineWidth: idx === 0 ? 2.5 : 1.5, priceFormat: fmt, title: s.name, priceLineVisible: false });
     ls.setData(s.data);
     if (baseline && idx === 0) {
-      ls.createPriceLine({ price: 0, color: "#3a4864", lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      ls.createPriceLine({ price: 0, color: THEME.zero, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
     }
   });
   chart.timeScale().fitContent();
@@ -112,6 +114,7 @@ export function lineChart(el, seriesList, { percent = true, baseline = true } = 
 
 /** Mini gráfico de línea en SVG para la lista de activos. */
 export function sparkline(values, { w = 56, h = 22 } = {}) {
+  syncTheme();
   if (!values.length) return "";
   const min = Math.min(...values), max = Math.max(...values);
   const span = max - min || 1;
@@ -123,6 +126,7 @@ export function sparkline(values, { w = 56, h = 22 } = {}) {
 
 /** Gráfico de torta (dona) en SVG. parts: [{label, value, color}] */
 export function donut(parts, { size = 150, thickness = 22 } = {}) {
+  syncTheme();
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
@@ -135,5 +139,5 @@ export function donut(parts, { size = 150, thickness = 22 } = {}) {
     return seg;
   });
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="Composición de la cartera">
-    <circle r="${r}" cx="${size / 2}" cy="${size / 2}" fill="none" stroke="#1b2434" stroke-width="${thickness}"/>${arcs.join("")}</svg>`;
+    <circle r="${r}" cx="${size / 2}" cy="${size / 2}" fill="none" stroke="${THEME.track}" stroke-width="${thickness}"/>${arcs.join("")}</svg>`;
 }

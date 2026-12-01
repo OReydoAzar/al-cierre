@@ -92,6 +92,26 @@ function render() {
   renderChrome();
 }
 
+// ---------------------------------------------------------------- Tema claro / oscuro
+
+function setupTheme() {
+  const btn = document.getElementById("theme-btn");
+  const paint = () => {
+    const light = document.documentElement.dataset.theme === "light";
+    btn.textContent = light ? "🌙 Oscuro" : "☀️ Claro";
+    btn.title = light ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+    document.querySelector('meta[name="theme-color"]').content = light ? "#ffffff" : "#0a0e14";
+  };
+  btn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("alcierre.theme", next); } catch (e) { console.warn(e); }
+    paint();
+    if (S.store && S.data) render(); // los gráficos toman los colores al dibujarse
+  });
+  paint();
+}
+
 // ---------------------------------------------------------------- Barra, avisos
 
 function renderChrome() {
@@ -228,6 +248,7 @@ function openNick() {
 // ---------------------------------------------------------------- Inicio
 
 async function boot() {
+  setupTheme();
   const root = document.getElementById("view");
   try {
     const [store] = await Promise.all([createStore(), loadData()]);
