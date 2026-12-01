@@ -42,7 +42,8 @@
 ## Pendiente (necesita al usuario)
 1. [HECHO] Repo público https://github.com/OReydoAzar/al-cierre (commits con email noreply; el usuario NO quiere su email expuesto).
 2. [HECHO] Pages activo: https://oreydoazar.github.io/al-cierre/ (robot probado OK en GitHub). Hacer `git pull` antes de tocar nada: el robot commitea datos.
-   - Detalle abierto: update_prices.py puede guardar un precio provisorio de oro/petróleo si corre entre la liquidación y el cierre de la rueda electrónica (se corrige en la corrida siguiente).
+   - Resuelto: oro/petróleo se publican recién a las 18:00 NY.
+   - El usuario NO quiere código de invitación.
 3. Crear proyecto Supabase, correr `supabase/schema.sql`, desactivar "Confirm email", pegar URL + anon key en `js/config.js`.
 
 ## Próximo paso

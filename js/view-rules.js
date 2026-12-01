@@ -22,7 +22,7 @@ export function render(root) {
         <li>Horarios de cierre, en hora argentina:
           <ul>
             <li>Acciones e índices: 18:00 (17:00 de marzo a noviembre, por el horario de verano de EE.UU.). Los días de media rueda (como el viernes después de Acción de Gracias), tres horas antes.</li>
-            <li>Oro: 15:30 · Petróleo: 16:30 (una hora antes de marzo a noviembre). Se usa la hora de liquidación oficial.</li>
+            <li>Oro: 15:30 · Petróleo: 16:30 (una hora antes de marzo a noviembre). El corte es la hora de liquidación; el precio aparece cuando termina la rueda (20:00, o 19:00 de marzo a noviembre).</li>
             <li>Bitcoin y Ethereum: 21:00, todos los días, incluso fines de semana.</li>
           </ul></li>
         <li><b>Comprar</b>: elegís cuántos dólares poner. Esa plata queda reservada hasta el cierre. Se aceptan fracciones (podés tener 0,0015 Bitcoin).</li>

@@ -38,6 +38,17 @@ def r4(x):
     return None if x is None else round(float(x), 4)
 
 
+def is_final(a, day_iso, close_ts, now_ts):
+    """True si el precio de ese día ya es definitivo y se puede publicar.
+
+    En futuros (oro, petróleo) el corte para las órdenes es la liquidación, pero Yahoo sigue
+    moviendo la vela del día hasta que termina la rueda electrónica: se espera a las 18:00 NY.
+    """
+    if a["sym"].endswith("=F"):
+        return now_ts >= eastern_to_utc_ts(dt.date.fromisoformat(day_iso), 18, 0)
+    return now_ts >= close_ts
+
+
 def fetch_asset(a, now_ts):
     sym = urllib.parse.quote(a["sym"], safe="")
     data = None
@@ -66,7 +77,7 @@ def fetch_asset(a, now_ts):
             if us_early_close(day) and (hh, mm) > (13, 0):
                 hh, mm = 13, 0
             close_ts = eastern_to_utc_ts(day, hh, mm)
-        if close_ts > now_ts:  # vela en curso: todavía no cerró
+        if not is_final(a, day.isoformat(), close_ts, now_ts):  # vela en curso
             continue
         v = q.get("volume", [None] * len(ts_list))[i]
         rows[day.isoformat()] = [day.isoformat(), r4(o), r4(h), r4(l), r4(c), int(v or 0), close_ts]
@@ -93,7 +104,7 @@ def main():
         except RuntimeError as e:
             failed.append(a["id"])
             print(f"ERROR {a['id']}: {e}", file=sys.stderr)
-        days = sorted(merged)
+        days = sorted(d for d in merged if is_final(a, d, merged[d][-1], now_ts))
         rec = {"id": a["id"], "sym": a["sym"], "name": a["name"], "cat": a["cat"],
                "close": "00:00 UTC" if a["close"] == "utc0" else "%02d:%02d NY" % a["close"]}
         for j, f in enumerate(FIELDS):
