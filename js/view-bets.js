@@ -115,7 +115,7 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
   let right;
   if (ev.odds) {
     const ln = ev.odds.line != null ? lineTxt(ev.odds.line) : null;
-    right = `<div><div class="m-odds"><div class="grp">${oddsBtn(ev, "1x2", "H", "1", open)}${oddsBtn(ev, "1x2", "D", "X", open)}${oddsBtn(ev, "1x2", "A", "2", open)}</div>
+    right = `<div class="m-right"><div class="m-odds"><div class="grp">${oddsBtn(ev, "1x2", "H", "1", open)}${oddsBtn(ev, "1x2", "D", "X", open)}${oddsBtn(ev, "1x2", "A", "2", open)}</div>
       ${ln ? `<span class="sep"></span><div class="grp">${oddsBtn(ev, "ou", "O", `Más ${ln}`, open, true)}${oddsBtn(ev, "ou", "U", `Menos ${ln}`, open, true)}</div>` : ""}</div>
       ${open ? "" : `<div class="m-closed" style="margin-top:6px">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""} ${esc(ev.sd || "")}` : "Apuestas cerradas: se juega hoy"}</div>`}</div>`;
   } else {
@@ -367,7 +367,7 @@ function resultadosHtml(ctx) {
       const o = e.odds;
       const w = (s) => (e.res.r === s ? "won" : "");
       const ouWin = e.res.g == null ? null : e.res.g > o.line ? "O" : "U";
-      right = `<div><div class="m-odds"><div class="grp">
+      right = `<div class="m-right"><div class="m-odds"><div class="grp">
         <span class="odds-btn ${w("H")}"><span class="ol">1</span><span class="ov">${fmtOdds(o.h)}</span></span>
         <span class="odds-btn ${w("D")}"><span class="ol">X</span><span class="ov">${fmtOdds(o.d)}</span></span>
         <span class="odds-btn ${w("A")}"><span class="ol">2</span><span class="ov">${fmtOdds(o.a)}</span></span></div>

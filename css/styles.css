@@ -325,6 +325,7 @@ svg.spark { display: block; }
 .bet-bottom b { color: var(--text); font-variant-numeric: tabular-nums; }
 
 .standings .tbl td, .standings .tbl th { padding: 7px 10px; }
+.standings .team .tn { max-width: 200px; }
 .standings .pos { position: relative; padding-left: 16px !important; font-weight: 700; }
 .standings .pos i { position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; }
 .zones { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
@@ -401,6 +402,13 @@ svg.spark { display: block; }
   .asset-stats > div:nth-child(2) { border-right: 0; }
   .asset-stats > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
   .match { grid-template-columns: 52px minmax(0, 1fr); }
-  .m-odds, .m-closed { grid-column: 1 / -1; justify-content: flex-start; max-width: none; text-align: left; flex-wrap: wrap; }
-  .odds-btn { width: auto; flex: 1; min-width: 50px; }
+  .match > .m-right, .match > .m-closed { grid-column: 1 / -1; }
+  .m-closed { max-width: none; text-align: left; }
+  .m-odds { flex-wrap: nowrap; gap: 4px; }
+  .m-odds .grp { flex: 3; min-width: 0; }
+  .m-odds .sep + .grp { flex: 2; }
+  .m-odds .sep { margin: 0 2px; }
+  .odds-btn, .odds-btn.wide { width: auto; flex: 1; min-width: 0; padding: 5px 0; }
+  .odds-btn .ol { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .match.res .m-teams { max-width: none; }
 }
