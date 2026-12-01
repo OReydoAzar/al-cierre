@@ -108,7 +108,7 @@ function watchHtml(S) {
     html += `<div class="wl-item ${A.id === sel ? "active" : ""}" data-asset="${A.id}" title="${esc(A.name)}">
       ${icon(A.id)}
       <div style="min-width:0"><div class="wl-name">${esc(A.name)}${has ? '<span class="wl-held" title="Lo tenés en cartera"></span>' : ""}</div><div class="wl-sym">${esc(A.sym)}</div></div>
-      ${sparkline(A.c.slice(-30))}
+      ${sparkline(A.c.slice(-30), { w: 46 })}
       <div class="wl-right"><div class="wl-price">${fmtPrice(s.last)}</div><div class="wl-chg ${cls(s.chg)}">${fmtPct(s.chgPct)}</div></div>
     </div>`;
   }
@@ -311,6 +311,10 @@ export function render(root, ctx, args) {
   root.querySelectorAll("[data-asset]").forEach((el) => el.addEventListener("click", () => {
     location.hash = `#/inversiones/${el.dataset.asset}`;
   }));
+  // En celular la lista es horizontal: mostrar el activo elegido
+  const watch = root.querySelector("#watch");
+  const act = watch.querySelector(".wl-item.active");
+  if (act && watch.scrollWidth > watch.clientWidth + 4) watch.scrollLeft = Math.max(0, act.offsetLeft - 24);
 
   wireTicket(root, ctx, A);
 

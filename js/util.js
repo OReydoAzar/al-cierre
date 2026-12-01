@@ -75,7 +75,7 @@ export function fmtNum(x, decimals = 2) {
 
 export function fmtPrice(x) {
   if (x == null) return "–";
-  const dec = x >= 1000 ? 2 : x >= 1 ? 2 : 4;
+  const dec = Math.abs(x) >= 1 || x === 0 ? 2 : 4;
   return new Intl.NumberFormat("es-AR", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(x);
 }
 
