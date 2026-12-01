@@ -40,7 +40,7 @@
 - [x] Prueba en Chrome headless (escritorio y celular), sin errores de consola
 
 ## Pendiente (necesita al usuario)
-1. OK para crear el repo público en GitHub y publicar (`gh repo create al-cierre --public --source . --push`).
+1. [HECHO] Repo público https://github.com/OReydoAzar/al-cierre (commits con email noreply; el usuario NO quiere su email expuesto).
 2. Activar Pages (Source: GitHub Actions) y correr el workflow.
 3. Crear proyecto Supabase, correr `supabase/schema.sql`, desactivar "Confirm email", pegar URL + anon key en `js/config.js`.
 
