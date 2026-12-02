@@ -58,7 +58,9 @@ export function render(root, ctx) {
 
     <section><h2>Ranking y juego limpio</h2>
       <ul>
-        <li>Con cuenta (modo online), todos tus amigos aparecen en el ranking: inversiones por valor de cartera y apuestas por saldo total (disponible + en juego).</li>
+        <li><b>El ranking es por grupos privados.</b> Alguien crea un grupo y comparte el código; solo compiten entre sí los que lo ponen.
+          Podés estar en varios grupos (por ejemplo, amigos y trabajo) y salir cuando quieras. Nadie de afuera ve tus jugadas.</li>
+        <li>En cada grupo: inversiones por valor de cartera y apuestas por saldo total (disponible + en juego).</li>
         <li>La hora de cada orden y apuesta la pone el servidor, no tu celular o tu compu. Nada se puede borrar ni modificar después.</li>
         <li>Cuotas y resultados se congelan la primera vez que se ven. Las carteras y saldos de todos se recalculan siempre con las mismas reglas.</li>
       </ul>

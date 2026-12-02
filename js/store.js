@@ -1,5 +1,6 @@
 // Almacenamiento de las acciones de los jugadores.
-// - Modo online (Supabase configurado en config.js): cuentas, hora del servidor y ranking.
+// - Modo online (Supabase configurado en config.js): cuentas, hora del servidor y ranking
+//   por grupos privados (cada grupo tiene un código; solo compiten los que lo pusieron).
 // - Modo local: todo queda en este navegador (localStorage). Sin ranking.
 
 import { CONFIG } from "./config.js";
@@ -146,13 +147,46 @@ class SupabaseStore {
     if (!this.user) return [];
     return this._fetchAll((q) => q.eq("user_id", this.user.id));
   }
-  async allActions() {
-    return this._fetchAll((q) => q);
+  /** Jugadas de una lista de jugadores (la base solo devuelve las de compañeros de grupo). */
+  async actionsOf(userIds) {
+    if (!userIds.length) return [];
+    return this._fetchAll((q) => q.in("user_id", userIds));
   }
-  async players() {
-    const { data, error } = await this.sb.from("profiles").select("id,nickname,created_at");
+  /** Perfiles de una lista de jugadores. */
+  async players(userIds) {
+    if (!userIds.length) return [];
+    const { data, error } = await this.sb.from("profiles").select("id,nickname,created_at").in("id", userIds);
     if (error) throw error;
     return data;
+  }
+
+  // ---- Grupos privados: el ranking es solo entre los que pusieron el mismo código.
+  /** Mis grupos, cada uno con sus integrantes ({ user_id, joined_at }). */
+  async myGroups() {
+    if (!this.user) return [];
+    const [g, m] = await Promise.all([
+      this.sb.from("groups").select("id,code,name,created_by,created_at").order("created_at"),
+      this.sb.from("group_members").select("group_id,user_id,joined_at"),
+    ]);
+    if (g.error) throw g.error;
+    if (m.error) throw m.error;
+    return g.data.map((x) => ({ ...x, id: String(x.id), members: m.data.filter((r) => String(r.group_id) === String(x.id)) }));
+  }
+  async _rpc(fn, args) {
+    const { data, error } = await this.sb.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  }
+  async createGroup(name) {
+    const g = await this._rpc("create_group", { group_name: name });
+    return { ...g, id: String(g.id) };
+  }
+  async joinGroup(code) {
+    const g = await this._rpc("join_group", { join_code: code });
+    return { ...g, id: String(g.id) };
+  }
+  async leaveGroup(id) {
+    await this._rpc("leave_group", { gid: Number(id) });
   }
   async addAction(game, kind, payload) {
     const { data, error } = await this.sb.from("actions").insert({ game, kind, payload }).select().single();

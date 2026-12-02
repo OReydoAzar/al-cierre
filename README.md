@@ -74,7 +74,13 @@ Los proyectos gratis de Supabase se pausan si pasan 7 días sin uso; el robot di
 
 ### Paso 4 — Invitar amigos
 
-Pasales el link. Cada uno toca **Ingresar → Soy nuevo**, elige un apodo, y ya aparece en el ranking.
+El ranking es por **grupos privados**: solo compiten entre sí los que ponen el mismo código.
+
+1. Entrá a la pestaña **Ranking** → **Crear un grupo** (ponele un nombre). El juego te da un código de 8 caracteres.
+2. Tocá **Copiar invitación** y mandalo por WhatsApp: trae el link y el código.
+3. Cada amigo abre el link, toca **Ingresar → Soy nuevo**, elige un apodo y confirma **Unirme al grupo**.
+
+Cada uno puede estar en varios grupos y salir cuando quiera. Nadie fuera de tus grupos ve tu apodo ni tus jugadas.
 
 ---
 

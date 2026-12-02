@@ -23,6 +23,13 @@
 - Arreglado: recuadro "Último cierre" contaba como ganancia lo comprado justo en ese cierre.
 - Arreglado: el cron del robot nunca se disparó (0 corridas programadas al 02/12); se movió a minutos no en punto + respaldo.
 
+## Decisión 02/12/2026: ranking por grupos privados
+- El ranking es solo entre los que ponen el mismo código de grupo (tablas `groups` y `group_members`,
+  funciones `create_group` / `join_group` / `leave_group` en `supabase/schema.sql`).
+- RLS: cada uno ve solo perfiles y jugadas de quienes comparten algún grupo con él.
+- Invitación: `#/ranking/unirse/CODIGO`; unirse siempre se confirma con un botón.
+- (El "no quiere código de invitación" de antes era para registrarse: registrarse sigue siendo libre.)
+
 ## Fuentes de datos (verificadas 01/12/2026, todas gratis y sin clave)
 - Precios: Yahoo Finance chart API v8 (con User-Agent).
 - Fútbol: ESPN API pública (scoreboard por mes `?dates=YYYYMM`): partidos, resultados, escudos,
@@ -52,7 +59,7 @@
 1. [HECHO] Repo público https://github.com/OReydoAzar/al-cierre (commits con email noreply; el usuario NO quiere su email expuesto).
 2. [HECHO] Pages activo: https://oreydoazar.github.io/al-cierre/ (robot probado OK en GitHub). Hacer `git pull` antes de tocar nada: el robot commitea datos.
    - Resuelto: oro/petróleo se publican recién a las 18:00 NY.
-   - El usuario NO quiere código de invitación.
+   - El usuario NO quiere código de invitación para registrarse (sí códigos de grupo para el ranking, ver arriba).
 3. Crear proyecto Supabase, correr `supabase/schema.sql`, desactivar "Confirm email", pegar URL + anon key en `js/config.js`.
 
 ## Próximo paso

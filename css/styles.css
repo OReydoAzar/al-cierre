@@ -335,6 +335,14 @@ svg.spark { display: block; }
 /* ---------- Ranking ---------- */
 .medal { font-size: 16px; }
 .rank-pos { width: 40px; font-weight: 750; color: var(--muted); }
+.group-bar { display: flex; align-items: flex-start; gap: 22px; flex-wrap: wrap; }
+.group-bar .acts { align-self: center; }
+.group-bar .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 650; }
+.group-bar .v { font-size: 17px; font-weight: 700; }
+.group-bar .sp { flex: 1; }
+.group-bar .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.group-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 20px; font-weight: 750; letter-spacing: .12em; color: var(--accent-text); }
+.code-input { text-transform: uppercase; letter-spacing: .12em; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 
 /* ---------- Reglas ---------- */
 .rules { max-width: 860px; }
