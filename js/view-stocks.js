@@ -67,7 +67,10 @@ function assetStats(A) {
 }
 
 function statusChip(o, S) {
-  if (o.status === "ejecutada") return `<span class="chip ok" title="Ejecutada al cierre del ${esc(fmtIsoDay(o.execDay))}">Ejecutada</span>`;
+  if (o.status === "ejecutada") {
+    const t = o.instant ? `Al instante, al precio de cierre del ${fmtIsoDay(o.execDay)}` : `Ejecutada al cierre del ${fmtIsoDay(o.execDay)}`;
+    return `<span class="chip ok" title="${esc(t)}">Ejecutada</span>`;
+  }
   if (o.status === "cancelada") return `<span class="chip">Cancelada</span>`;
   if (o.status === "rechazada") return `<span class="chip bad" title="${esc(o.reason)}">Rechazada</span>`;
   const A = S.assets.get(o.asset);
@@ -93,7 +96,7 @@ function cardsHtml(S, pf, series) {
     <div class="stat"><div class="label">Efectivo disponible</div><div class="value">${fmtMoney(st.available)}</div>
       <div class="sub">${st.reserved > EPS ? `${fmtMoney(st.reserved)} reservado en órdenes` : "Listo para invertir"}</div></div>
     <div class="stat"><div class="label">Último cierre</div><div class="value ${cls(pf.dayChange)}">${fmtMoney(pf.dayChange, { sign: true })}</div>
-      <div class="sub">${base > EPS && pf.invested > EPS ? fmtPct(pf.dayChange / base) + " en el día" : "Sin posiciones abiertas"}</div></div>
+      <div class="sub">${base > EPS && (pf.invested > EPS || Math.abs(pf.dayChange) > EPS) ? fmtPct(pf.dayChange / base) + " en el día" : "Sin posiciones abiertas"}</div></div>
   </div>`;
 }
 
@@ -153,28 +156,33 @@ function ticketHtml(ctx, A) {
   const hold = st.holdings.get(A.id) || { units: 0, resUnits: 0 };
   const free = Math.max(0, hold.units - hold.resUnits);
   const last = A.c[A.c.length - 1];
+  const lastDay = A.d[A.d.length - 1];
+  const instant = ctx.instantStocks();
   const execMs = estimateExecMs(A);
   const can = ctx.canPlay();
   const pend = st.orders.filter((o) => o.status === "pendiente").sort((a, b) => b.ts - a.ts);
-  const when = execMs
-    ? `Se ejecuta al <b>precio de cierre del ${esc(fmtDate(execMs))}</b> (≈ ${fmtTime(execMs)} hora argentina). Hasta ese momento la podés cancelar.`
-    : "Se ejecuta al próximo cierre.";
+  const when = instant
+    ? `Se ${side === "buy" ? "compra" : "vende"} <b>en el momento</b>, al último precio publicado (cierre del ${esc(fmtIsoDay(lastDay))}).`
+    : execMs
+      ? `Se ejecuta al <b>precio de cierre del ${esc(fmtDate(execMs))}</b> (≈ ${fmtTime(execMs)} hora argentina). Hasta ese momento la podés cancelar.`
+      : "Se ejecuta al próximo cierre.";
+  const priceLabel = instant ? "Precio" : "Último cierre";
   const body = side === "buy"
     ? `<div class="field"><label for="tk-amt">Monto a invertir</label>
         <div class="input-wrap"><span class="pre">US$</span><input id="tk-amt" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></div></div>
        <div class="quick" data-quick="buy"><button data-p="0.1">10%</button><button data-p="0.25">25%</button><button data-p="0.5">50%</button><button data-p="1">Todo</button></div>
        <div class="tk-info">
          <div class="row"><span>Efectivo disponible</span><span>${fmtMoney(st.available)}</span></div>
-         <div class="row"><span>Último cierre</span><span>${fmtPrice(last)}</span></div>
-         <div class="row"><span>Unidades aprox.</span><span id="tk-est">–</span></div>
+         <div class="row"><span>${priceLabel}</span><span>${fmtPrice(last)}</span></div>
+         <div class="row"><span>${instant ? "Unidades" : "Unidades aprox."}</span><span id="tk-est">–</span></div>
        </div>`
     : `<div class="field"><label for="tk-amt">Unidades a vender</label>
         <input id="tk-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off" ${free <= 0 ? "disabled" : ""}></div>
        <div class="quick" data-quick="sell"><button data-p="0.25">25%</button><button data-p="0.5">50%</button><button data-p="0.75">75%</button><button data-p="1">Todo</button></div>
        <div class="tk-info">
          <div class="row"><span>Tenés disponibles</span><span>${fmtUnits(free)} u.</span></div>
-         <div class="row"><span>Último cierre</span><span>${fmtPrice(last)}</span></div>
-         <div class="row"><span>Monto aprox.</span><span id="tk-est">–</span></div>
+         <div class="row"><span>${priceLabel}</span><span>${fmtPrice(last)}</span></div>
+         <div class="row"><span>${instant ? "Recibís" : "Monto aprox."}</span><span id="tk-est">–</span></div>
        </div>`;
   const action = !can
     ? `<button class="btn primary block" data-act="login">Ingresá para operar</button>`
@@ -201,7 +209,7 @@ function ticketHtml(ctx, A) {
 function portfolioHtml(S, pf) {
   if (!pf.positions.length) {
     return `<div class="empty"><b>Todavía no tenés inversiones</b>Elegí un activo de la lista, poné un monto y comprá.
-      La orden se ejecuta al cierre del mercado.</div>`;
+      ${S.stocks.instant ? "La compra se hace en el momento, al último precio publicado." : "La orden se ejecuta al cierre del mercado."}</div>`;
   }
   const rows = pf.positions.map((p) => `<tr class="clickable" data-asset="${p.id}">
       <td><div class="asset-cell">${icon(p.id)}<div><div class="nm">${esc(p.name)}</div><div class="sy">${fmtUnits(p.units)} u.</div></div></div></td>
@@ -374,11 +382,22 @@ function wireTicket(root, ctx, A) {
       if (v > free * (1 + 1e-9) + 1e-12) return toast(`Solo tenés ${fmtUnits(free)} unidades disponibles.`, "err");
       payload = { asset: A.id, side: "sell", units: Math.min(v, free) };
     }
+    // Precio que está viendo el jugador: en modo libre la orden se ejecuta a ese cierre.
+    payload.day = A.d[A.d.length - 1];
+    payload.price = last;
     btn.disabled = true;
     try {
-      await ctx.act("stocks", "order", payload);
-      const ms = estimateExecMs(A);
-      toast(`Orden enviada. Se ejecuta al cierre del ${fmtDate(ms)}.`, "ok");
+      const a = await ctx.act("stocks", "order", payload);
+      const o = ctx.S.stocks.orders.find((x) => x.id === String(a.id));
+      if (o?.status === "ejecutada") {
+        toast(o.side === "buy"
+          ? `Compraste ${fmtUnits(o.execUnits)} u. de ${A.name} a ${fmtPrice(o.price)}.`
+          : `Vendiste ${fmtUnits(o.execUnits)} u. de ${A.name} por ${fmtMoney(o.execUsd)}.`, "ok");
+      } else if (o?.status === "rechazada") {
+        toast(`Orden rechazada: ${o.reason}.`, "err");
+      } else {
+        toast(`Orden enviada. Se ejecuta al cierre del ${fmtDate(estimateExecMs(A))}.`, "ok");
+      }
       ctx.rerender();
     } catch (err) {
       toast(errorEs(err), "err");

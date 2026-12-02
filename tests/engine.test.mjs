@@ -99,6 +99,101 @@ test("serie de valor vs S&P 500", () => {
   assert.ok(Math.abs(last.bench - 0.21) < 1e-9); // SPX 100 -> 121
 });
 
+// ---------------- Modo libre (al instante) ----------------
+
+test("modo libre: compra en el momento al cierre que estaba viendo", () => {
+  const A = mkAssets();
+  // 2/12 a las 15:00 UTC el jugador ve el cierre del 1/12 (110) y compra
+  const st = replayStocks([order(1, "2026-12-02T15:00Z", { asset: "SPX", side: "buy", usd: 1100, day: "2026-12-01" })], A, 10000, { instant: true });
+  const o = st.orders[0];
+  assert.equal(o.status, "ejecutada");
+  assert.equal(o.price, 110);
+  assert.equal(o.execDay, "2026-12-01");
+  assert.ok(Math.abs(st.cash - 8900) < 1e-9);
+  assert.equal(st.reserved, 0);
+});
+
+test("modo libre: vela que todavía no cerró, o demasiado vieja, se rechaza", () => {
+  const A = mkAssets();
+  const st = replayStocks([
+    order(1, "2026-12-01T15:00Z", { asset: "SPX", side: "buy", usd: 100, day: "2026-12-01" }), // cierra 21:00
+    order(2, "2026-12-01T15:00Z", { asset: "SPX", side: "buy", usd: 100, day: "2026-11-15" }), // no existe
+  ], A, 1000, { instant: true });
+  assert.equal(st.orders[0].status, "rechazada");
+  assert.equal(st.orders[1].status, "rechazada");
+  const many = { ...A.get("SPX") };
+  many.d = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01"];
+  many.c = [90, 91, 92, 93, 100, 110];
+  many.x = many.d.map((d) => ts(d + "T21:00Z"));
+  const B = new Map([["SPX", many]]);
+  const r = replayStocks([
+    order(1, "2026-12-02T15:00Z", { asset: "SPX", side: "buy", usd: 100, day: "2026-11-24" }), // 6 velas atrás
+    order(2, "2026-12-02T15:00Z", { asset: "SPX", side: "buy", usd: 100, day: "2026-11-25" }), // 5 velas atrás
+  ], B, 1000, { instant: true });
+  assert.equal(r.orders[0].status, "rechazada");
+  assert.equal(r.orders[1].status, "ejecutada");
+});
+
+test("modo libre: vender al instante y volver a comprar con esa plata", () => {
+  const A = mkAssets();
+  const st = replayStocks([
+    order(1, "2026-12-01T12:00Z", { asset: "SPX", side: "buy", usd: 1000, day: "2026-11-30" }), // 10 u a 100
+    order(2, "2026-12-02T12:00Z", { asset: "SPX", side: "sell", units: 10, day: "2026-12-01" }), // a 110
+    order(3, "2026-12-02T12:01Z", { asset: "BTC", side: "buy", usd: 1100, day: "2026-12-01" }),
+  ], A, 1000, { instant: true });
+  assert.deepEqual(st.orders.map((o) => o.status), ["ejecutada", "ejecutada", "ejecutada"]);
+  assert.ok(Math.abs(st.orders[1].pnl - 100) < 1e-9);
+  assert.ok(Math.abs(st.cash) < 1e-9);
+});
+
+test("competición: el ranking ignora el precio que manda el jugador", () => {
+  const A = mkAssets();
+  const acts = [order(1, "2026-12-02T15:00Z", { asset: "SPX", side: "buy", usd: 1100, day: "2026-12-01" })];
+  const st = replayStocks(acts, A, 10000, { instant: false });
+  assert.equal(st.orders[0].price, 121); // próximo cierre (2/12), no el 110 que veía
+});
+
+test("órdenes viejas sin precio visto siguen yendo al próximo cierre en modo libre", () => {
+  const A = mkAssets();
+  const st = replayStocks([order(1, "2026-12-01T15:00Z", { asset: "SPX", side: "buy", usd: 1100 })], A, 10000, { instant: true });
+  assert.equal(st.orders[0].price, 110);
+  assert.equal(st.orders[0].instant, false);
+});
+
+// ---------------- Último cierre ----------------
+
+test("último cierre: lo comprado justo en ese cierre no suma", () => {
+  const A = mkAssets();
+  // Ejecuta al cierre del 2/12 (121), que es el último publicado
+  const st = replayStocks([order(1, "2026-12-02T15:00Z", { asset: "SPX", side: "buy", usd: 1210 })], A, 10000);
+  assert.equal(st.orders[0].price, 121);
+  assert.ok(Math.abs(portfolio(st, A).dayChange) < 1e-9);
+});
+
+test("último cierre: posición previa + compra al cierre anterior + venta en el día", () => {
+  const A = mkAssets();
+  // SPX: 100 -> 110 -> 121. Último cierre: 110 -> 121.
+  const st = replayStocks([
+    order(1, "2026-11-30T12:00Z", { asset: "SPX", side: "buy", usd: 1000 }), // 10 u a 100
+    order(2, "2026-12-02T12:00Z", { asset: "SPX", side: "buy", usd: 220, day: "2026-12-01" }), // 2 u a 110, en el día
+    order(3, "2026-12-02T13:00Z", { asset: "SPX", side: "sell", units: 4, day: "2026-12-01" }), // 4 u a 110
+  ], A, 10000, { instant: true });
+  // Tenía 10 u en el cierre anterior: 10 × 11 = 110; +2 u: 2 × (121-110) = 22; −4 u vendidas a 110: −4 × 11 = −44
+  assert.ok(Math.abs(portfolio(st, A).dayChange - 88) < 1e-9);
+  // Igual a: 8 u que quedan × 11
+  assert.ok(Math.abs(st.holdings.get("SPX").units - 8) < 1e-9);
+});
+
+test("último cierre: comprado al instante con el precio de ayer gana el movimiento del día", () => {
+  const A = mkAssets();
+  // Ve el cierre del 1/12 (110) cuando el del 2/12 ya cerró pero no se publicó
+  const st = replayStocks([order(1, "2026-12-02T22:00Z", { asset: "SPX", side: "buy", usd: 1100, day: "2026-12-01" })], A, 10000, { instant: true });
+  assert.ok(Math.abs(portfolio(st, A).dayChange - 110) < 1e-9);
+  const s = valueSeries(st, A);
+  assert.equal(s[0].day, "2026-12-01");
+  assert.ok(Math.abs(s[s.length - 1].value - 10110) < 1e-9);
+});
+
 test("estimación del próximo cierre", () => {
   const spx = { close: "16:00 NY" };
   // Martes 1/12/2026 15:00 UTC -> cierra 21:00 UTC (EST)

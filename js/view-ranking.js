@@ -1,10 +1,10 @@
 // Ranking entre amigos (solo en modo online). Recalcula a todos con las mismas reglas.
 
 import { CONFIG } from "./config.js";
-import { portfolio, replayStocks } from "./engine-stocks.js";
+import { benchReturn, portfolio, replayStocks } from "./engine-stocks.js";
 import { replayBets } from "./engine-bets.js";
 import { errorEs } from "./store.js";
-import { cls, esc, firstGreater, fmtMoney, fmtOdds, fmtPct } from "./util.js";
+import { cls, esc, fmtMoney, fmtOdds, fmtPct } from "./util.js";
 
 let cache = null;
 
@@ -18,19 +18,15 @@ async function load(ctx) {
     if (!byUser.has(a.user_id)) byUser.set(a.user_id, []);
     byUser.get(a.user_id).push(a);
   }
-  const spx = S.assets.get("SPX");
   const rowsS = [], rowsB = [];
   for (const p of players) {
     const acts = byUser.get(p.id) || [];
     const sa = acts.filter((a) => a.game === "stocks");
     const ba = acts.filter((a) => a.game === "bets");
-    const st = replayStocks(sa, S.assets, CONFIG.STOCKS_INITIAL);
+    // El ranking siempre usa las reglas de competición (al próximo cierre), sin importar el payload.
+    const st = replayStocks(sa, S.assets, CONFIG.STOCKS_INITIAL, { instant: false });
     const pf = portfolio(st, S.assets);
-    let bench = null;
-    if (st.startTs != null && spx) {
-      const i = firstGreater(spx.x, st.startTs);
-      if (i < spx.x.length) bench = spx.c[spx.c.length - 1] / spx.c[i] - 1;
-    }
+    const bench = benchReturn(st, S.assets);
     rowsS.push({
       id: p.id, nick: p.nickname, value: pf.value, ret: pf.ret, vs: bench == null ? null : pf.ret - bench,
       trades: st.orders.filter((o) => o.status === "ejecutada").length, top: pf.positions[0]?.name || null, active: sa.length > 0,
@@ -75,7 +71,7 @@ function draw(root, ctx, data) {
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Saldo</th><th class="num">Ganancia</th>
           <th class="num">ROI</th><th class="num">Aciertos</th><th class="num">Apuestas</th><th class="num">Mejor cuota</th></tr></thead><tbody>${bets}</tbody></table></div></div>
     </div>
-    <p class="faint" style="font-size:12px;margin-top:12px">«vs S&amp;P» es la diferencia entre tu rendimiento y el del S&amp;P 500 desde tu primera orden:
+    <p class="faint" style="font-size:12px;margin-top:12px">«vs S&amp;P» es la diferencia entre tu rendimiento y el del S&amp;P 500 desde tu primera operación:
       si es positiva, le estás ganando a comprar el índice y olvidarte. ROI = ganancia / total apostado en apuestas resueltas.</p>`;
   root.querySelector("#rk-refresh").addEventListener("click", () => { cache = null; ctx.rerender(); });
 }

@@ -4,32 +4,38 @@ import { fmtMoney } from "./util.js";
 
 export function destroy() {}
 
-export function render(root) {
+export function render(root, ctx) {
+  const instant = ctx?.instantStocks?.() ?? true;
   root.innerHTML = `<div class="rules">
     <div class="page-h"><h1>Cómo se juega</h1></div>
 
     <section><h2>La idea</h2>
       <p>Son dos juegos separados, cada uno con su propio capital ficticio: <b>Inversiones</b> (${fmtMoney(CONFIG.STOCKS_INITIAL, { decimals: 0 })})
       y <b>Apuestas</b> (${fmtMoney(CONFIG.BETS_INITIAL, { decimals: 0 })}). Gana el que más hace crecer su capital. No hay dinero real en juego.</p>
-      <p>Todo se resuelve con <b>precios y resultados reales</b>, una vez por día. No importa a qué hora juegues: hoy a la mañana o a la noche, el resultado es el mismo.</p>
+      <p>Todo se resuelve con <b>precios y resultados reales</b> de cierre, que se publican una vez por día.</p>
     </section>
 
     <section><h2>Inversiones</h2>
       <ul>
         <li>Podés invertir en 13 activos: S&amp;P 500, Nasdaq 100, NVIDIA, Apple, Microsoft, Alphabet, Amazon, Tesla, MercadoLibre, oro, petróleo, Bitcoin y Ethereum. Lo que no invertís queda en efectivo (no rinde).</li>
-        <li><b>Toda orden se ejecuta al precio de cierre</b>. Si la mandás antes del cierre, toma el cierre de ese día; si la mandás después, el del siguiente día hábil.
-          Así nadie puede comprar a un precio viejo sabiendo cómo viene el día.</li>
+        <li>Hay dos modos${instant ? " (ahora estás en el <b>libre</b>)" : " (ahora estás en el de <b>competición</b>)"}:
+          <ul>
+            <li><b>Libre</b> (sin cuenta, sin ranking): comprás y vendés <b>en el momento</b>, al último precio de cierre publicado, el que ves en pantalla.
+              Ese precio puede tener horas de atraso respecto del mercado real; si lo aprovechás, te estás haciendo trampa a vos mismo.</li>
+            <li><b>Competición</b> (con cuenta, cuenta para el ranking): <b>toda orden se ejecuta al precio del próximo cierre</b>. Si la mandás antes del cierre, toma el cierre de ese día;
+              si la mandás después, el del siguiente día hábil. Así nadie puede comprar a un precio viejo sabiendo cómo viene el día.</li>
+          </ul></li>
         <li>Horarios de cierre, en hora argentina:
           <ul>
             <li>Acciones e índices: 18:00 (17:00 de marzo a noviembre, por el horario de verano de EE.UU.). Los días de media rueda (como el viernes después de Acción de Gracias), tres horas antes.</li>
             <li>Oro: 15:30 · Petróleo: 16:30 (una hora antes de marzo a noviembre). El corte es la hora de liquidación; el precio aparece cuando termina la rueda (20:00, o 19:00 de marzo a noviembre).</li>
             <li>Bitcoin y Ethereum: 21:00, todos los días, incluso fines de semana.</li>
           </ul></li>
-        <li><b>Comprar</b>: elegís cuántos dólares poner. Esa plata queda reservada hasta el cierre. Se aceptan fracciones (podés tener 0,0015 Bitcoin).</li>
+        <li><b>Comprar</b>: elegís cuántos dólares poner. Se aceptan fracciones (podés tener 0,0015 Bitcoin).</li>
         <li><b>Vender</b>: elegís cuántas unidades vender de las que ya tenés.</li>
-        <li>Una orden pendiente se puede <b>cancelar hasta el cierre</b> en que se iba a ejecutar.</li>
+        <li>En competición, mientras la orden espera el cierre la plata (o las unidades) quedan reservadas, y la podés <b>cancelar hasta el cierre</b> en que se iba a ejecutar.</li>
         <li>Sin comisiones. El rendimiento es por precio (no se cobran dividendos).</li>
-        <li>Para saber si sos bueno, el juego te compara con el <b>S&amp;P 500</b> desde tu primera orden: si no le ganás a comprar el índice y olvidarte, no estás agregando valor.</li>
+        <li>Para saber si sos bueno, el juego te compara con el <b>S&amp;P 500</b> desde tu primera operación: si no le ganás a comprar el índice y olvidarte, no estás agregando valor.</li>
       </ul>
     </section>
 

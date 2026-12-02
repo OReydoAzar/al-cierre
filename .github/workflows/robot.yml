@@ -2,9 +2,11 @@ name: Robot diario y publicación
 
 on:
   schedule:
-    # Horarios en UTC. Argentina = UTC-3.
-    - cron: "30 3 * * *"   # 00:30 ARG: cierres de Wall Street y cripto, partidos de la noche
-    - cron: "0 15 * * *"   # 12:00 ARG: cuotas nuevas y resultados del mediodía europeo
+    # Horarios en UTC. Argentina = UTC-3. Minutos "raros" a propósito: GitHub demora o
+    # descarta corridas programadas en horas en punto por congestión.
+    - cron: "41 3 * * *"   # 00:41 ARG: cierres de Wall Street y cripto, partidos de la noche
+    - cron: "23 9 * * *"   # 06:23 ARG: respaldo por si la anterior no corrió
+    - cron: "17 15 * * *"  # 12:17 ARG: cuotas nuevas y resultados del mediodía europeo
   workflow_dispatch:       # botón "Run workflow" para correrlo a mano
   push:
     branches: [main]       # cada cambio de código se publica

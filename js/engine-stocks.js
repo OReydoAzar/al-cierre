@@ -1,15 +1,23 @@
 // Motor de inversiones: reconstruye la cartera de un jugador a partir de sus acciones
 // (órdenes y cancelaciones con hora del servidor) y de las velas diarias cerradas.
 //
-// Reglas:
-// - Una orden se ejecuta al PRECIO DE CIERRE de la primera vela cuyo cierre (x) es
-//   posterior al momento en que se creó la orden.
-// - Comprar: se indica un monto en USD; el efectivo queda reservado hasta la ejecución.
-// - Vender: se indica una cantidad de unidades que ya se tienen; quedan reservadas.
-// - Cancelar: solo vale si se pidió antes del cierre en que se iba a ejecutar.
+// Dos modos (lo decide quien llama, nunca la orden):
+// - Libre (instant = true): la orden se ejecuta en el momento, al precio de cierre de la
+//   vela que el jugador estaba viendo (payload.day). Esa vela tiene que haber cerrado antes
+//   de la orden y estar entre las últimas MAX_STALE cerradas; si no, se rechaza.
+// - Competición (instant = false): la orden se ejecuta al PRECIO DE CIERRE de la primera
+//   vela cuyo cierre (x) es posterior al momento en que se creó. Mientras tanto queda
+//   pendiente y se puede cancelar.
+// Órdenes viejas sin payload.day siguen la regla de competición en cualquier modo.
+//
+// - Comprar: se indica un monto en USD (pendiente: queda reservado hasta la ejecución).
+// - Vender: se indica una cantidad de unidades que ya se tienen (pendiente: quedan reservadas).
 // - Sin comisiones. Rendimiento por precio (sin dividendos).
 
 import { EPS, firstGreater, lastLE, tsOf } from "./util.js";
+
+/** Cuántas velas para atrás puede ser el precio "que estaba viendo" (demoras del robot, fines de semana). */
+export const MAX_STALE = 5;
 
 export function indexPrices(prices) {
   const map = new Map();
@@ -23,10 +31,9 @@ function cmpId(a, b) {
   return String(a).localeCompare(String(b));
 }
 
-export function replayStocks(actions, assets, initial) {
+export function replayStocks(actions, assets, initial, { instant = false } = {}) {
   const orders = [];
   const cancels = new Map();
-  let startTs = null;
   for (const act of actions || []) {
     const T = tsOf(act.created_at);
     if (!Number.isFinite(T)) continue;
@@ -36,11 +43,10 @@ export function replayStocks(actions, assets, initial) {
       continue;
     }
     if (act.kind !== "order") continue;
-    if (startTs == null || T < startTs) startTs = T;
     const p = act.payload || {};
     const o = {
       id: String(act.id), ts: T, created_at: act.created_at, asset: p.asset, side: p.side,
-      usd: Number(p.usd) || 0, units: Number(p.units) || 0,
+      usd: Number(p.usd) || 0, units: Number(p.units) || 0, instant: false,
       status: "pendiente", reason: "", execTs: null, execIdx: null, execDay: null, price: null,
       execUnits: null, execUsd: null, pnl: null, cancelTs: null,
     };
@@ -48,6 +54,17 @@ export function replayStocks(actions, assets, initial) {
     if (!A || (o.side !== "buy" && o.side !== "sell")) {
       o.status = "rechazada";
       o.reason = "Orden inválida";
+    } else if (instant && typeof p.day === "string") {
+      // Al instante, al cierre de la vela que estaba viendo.
+      o.instant = true;
+      const i = lastLE(A.d, p.day);
+      const lastClosed = lastLE(A.x, T);
+      if (i < 0 || A.d[i] !== p.day || A.x[i] > T || i < lastClosed - (MAX_STALE - 1)) {
+        o.status = "rechazada";
+        o.reason = "Precio desactualizado: recargá la página";
+      } else {
+        o.execTs = T; o.execIdx = i; o.execDay = A.d[i]; o.price = A.c[i];
+      }
     } else {
       const i = firstGreater(A.x, T);
       if (i < A.x.length) {
@@ -60,6 +77,7 @@ export function replayStocks(actions, assets, initial) {
   const ev = [];
   for (const o of orders) {
     if (o.status === "rechazada") continue;
+    if (o.instant) { ev.push({ t: o.ts, pri: 2, type: "instant", o }); continue; }
     ev.push({ t: o.ts, pri: 2, type: "place", o });
     const c = cancels.get(o.id);
     if (c != null && c >= o.ts && (o.execTs == null || c < o.execTs)) ev.push({ t: c, pri: 1, type: "cancel", o });
@@ -76,44 +94,31 @@ export function replayStocks(actions, assets, initial) {
   };
   const execLog = [];
   const reject = (o, why) => { o.status = "rechazada"; o.reason = why; };
-
-  for (const e of ev) {
-    const o = e.o;
-    if (e.type === "place") {
-      if (o.side === "buy") {
-        if (!(o.usd >= 1)) reject(o, "El monto mínimo es US$ 1");
-        else if (o.usd > cash - reserved + EPS) reject(o, "Efectivo insuficiente");
-        else reserved += o.usd;
-      } else {
-        const h = H(o.asset);
-        const free = h.units - h.resUnits;
-        if (!(o.units > 0)) reject(o, "Cantidad inválida");
-        else if (o.units > free + 1e-9 * Math.max(1, h.units)) reject(o, "No tenés esas unidades disponibles");
-        else h.resUnits += Math.min(o.units, free);
-      }
-      continue;
-    }
-    if (o.status !== "pendiente") continue;
-    const h = H(o.asset);
-    if (e.type === "cancel") {
-      if (o.side === "buy") reserved -= o.usd;
-      else h.resUnits = Math.max(0, h.resUnits - o.units);
-      o.status = "cancelada";
-      o.cancelTs = e.t;
-      continue;
-    }
-    // Ejecución
+  // Valida contra el efectivo / las unidades libres. Devuelve false si la rechaza.
+  const admit = (o) => {
     if (o.side === "buy") {
-      reserved -= o.usd;
+      if (!(o.usd >= 1)) reject(o, "El monto mínimo es US$ 1");
+      else if (o.usd > cash - reserved + EPS) reject(o, "Efectivo insuficiente");
+      else return true;
+    } else {
+      const h = H(o.asset);
+      if (!(o.units > 0)) reject(o, "Cantidad inválida");
+      else if (o.units > h.units - h.resUnits + 1e-9 * Math.max(1, h.units)) reject(o, "No tenés esas unidades disponibles");
+      else return true;
+    }
+    return false;
+  };
+  const execute = (o) => {
+    const h = H(o.asset);
+    if (o.side === "buy") {
       cash -= o.usd;
       const u = o.usd / o.price;
       h.units += u;
       h.cost += o.usd;
       o.execUnits = u;
       o.execUsd = o.usd;
-      execLog.push({ day: o.execDay, asset: o.asset, dUnits: u, dCash: -o.usd });
+      execLog.push({ day: o.execDay, ts: o.execTs, price: o.price, asset: o.asset, dUnits: u, dCash: -o.usd });
     } else {
-      h.resUnits = Math.max(0, h.resUnits - o.units);
       const u = Math.min(o.units, h.units);
       const proceeds = u * o.price;
       const costPart = h.units > 0 ? (h.cost * u) / h.units : 0;
@@ -124,14 +129,43 @@ export function replayStocks(actions, assets, initial) {
       o.execUnits = u;
       o.execUsd = proceeds;
       o.pnl = proceeds - costPart;
-      execLog.push({ day: o.execDay, asset: o.asset, dUnits: -u, dCash: proceeds });
+      execLog.push({ day: o.execDay, ts: o.execTs, price: o.price, asset: o.asset, dUnits: -u, dCash: proceeds });
     }
     if (h.units < 1e-12) { h.units = 0; h.cost = 0; }
     o.status = "ejecutada";
+  };
+
+  for (const e of ev) {
+    const o = e.o;
+    if (e.type === "instant") {
+      if (admit(o)) execute(o);
+      continue;
+    }
+    if (e.type === "place") {
+      if (admit(o)) {
+        if (o.side === "buy") reserved += o.usd;
+        else { const h = H(o.asset); h.resUnits += Math.min(o.units, h.units - h.resUnits); }
+      }
+      continue;
+    }
+    if (o.status !== "pendiente") continue;
+    const h = H(o.asset);
+    if (o.side === "buy") reserved -= o.usd;
+    else h.resUnits = Math.max(0, h.resUnits - o.units);
+    if (e.type === "cancel") {
+      o.status = "cancelada";
+      o.cancelTs = e.t;
+      continue;
+    }
+    execute(o);
   }
   if (Math.abs(reserved) < 1e-7) reserved = 0;
 
-  return { initial, cash, reserved, available: cash - reserved, holdings, orders, realized, execLog, startTs };
+  // Primer día con una operación ejecutada: desde ahí se mide contra el S&P 500.
+  let startDay = null;
+  for (const L of execLog) if (startDay == null || L.day < startDay) startDay = L.day;
+
+  return { initial, cash, reserved, available: cash - reserved, holdings, orders, realized, execLog, startDay, instant };
 }
 
 export function lastCandle(A, ts = Infinity) {
@@ -139,9 +173,39 @@ export function lastCandle(A, ts = Infinity) {
   return i >= 0 ? { i, price: A.c[i], day: A.d[i], x: A.x[i] } : null;
 }
 
+/**
+ * Ganancia de un activo en su último cierre publicado (de la vela anterior a la última):
+ * las unidades que ya se tenían en el cierre anterior ganan (último − anterior); cada
+ * operación posterior a ese cierre aporta unidades × (último − precio de la operación).
+ * Así una compra hecha justo al último cierre aporta 0, y lo vendido en el día cuenta
+ * hasta el precio de venta.
+ */
+function lastCloseChange(A, trades) {
+  const n = A.c.length;
+  const last = A.c[n - 1];
+  const prev = n > 1 ? A.c[n - 2] : last;
+  const prevX = n > 1 ? A.x[n - 2] : -Infinity;
+  let held = 0, g = 0;
+  for (const L of trades) {
+    if (L.ts <= prevX) held += L.dUnits;
+    else g += L.dUnits * (last - L.price);
+  }
+  if (held < 1e-12) held = 0;
+  return held * (last - prev) + g;
+}
+
 export function portfolio(state, assets) {
   let value = state.cash, invested = 0, dayChange = 0;
   const positions = [];
+  const tradesBy = new Map();
+  for (const L of state.execLog) {
+    if (!tradesBy.has(L.asset)) tradesBy.set(L.asset, []);
+    tradesBy.get(L.asset).push(L);
+  }
+  for (const [id, trades] of tradesBy) {
+    const A = assets.get(id);
+    if (A && A.c.length) dayChange += lastCloseChange(A, trades);
+  }
   for (const [id, h] of state.holdings) {
     if (h.units <= 0) continue;
     const A = assets.get(id);
@@ -152,7 +216,6 @@ export function portfolio(state, assets) {
     const mv = h.units * price;
     value += mv;
     invested += mv;
-    dayChange += h.units * (price - prev);
     positions.push({
       id, name: A.name, units: h.units, resUnits: h.resUnits, cost: h.cost, avg: h.cost / h.units,
       price, value: mv, pnl: mv - h.cost, pnlPct: h.cost > 0 ? mv / h.cost - 1 : 0,
@@ -163,16 +226,28 @@ export function portfolio(state, assets) {
   return { value, invested, cash: state.cash, dayChange, positions, ret: value / state.initial - 1 };
 }
 
+/** Índice de la vela del S&P 500 desde la que se mide al jugador (cierre de su primer día operado o el anterior). */
+function benchStart(state, bench) {
+  if (state.startDay == null || !bench || !bench.d.length) return -1;
+  return Math.max(0, lastLE(bench.d, state.startDay));
+}
+
+/** Rendimiento del S&P 500 desde el primer día operado hasta el último cierre (null si no operó). */
+export function benchReturn(state, assets, benchId = "SPX") {
+  const bench = assets.get(benchId);
+  const b0 = benchStart(state, bench);
+  return b0 < 0 ? null : bench.c[bench.c.length - 1] / bench.c[b0] - 1;
+}
+
 /**
- * Serie diaria de valor de la cartera desde el primer cierre posterior a la primera orden,
+ * Serie diaria de valor de la cartera desde el primer día con una operación ejecutada,
  * junto con el rendimiento del S&P 500 en el mismo período (benchmark).
  */
 export function valueSeries(state, assets, benchId = "SPX") {
   const bench = assets.get(benchId);
-  if (state.startTs == null || !bench) return [];
-  const b0 = firstGreater(bench.x, state.startTs);
-  if (b0 >= bench.x.length) return [];
-  const startDay = bench.d[b0];
+  const b0 = benchStart(state, bench);
+  if (b0 < 0) return [];
+  const startDay = state.startDay;
   const daySet = new Set();
   for (const A of assets.values()) for (const d of A.d) if (d >= startDay) daySet.add(d);
   const days = [...daySet].sort();

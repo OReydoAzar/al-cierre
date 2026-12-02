@@ -33,9 +33,18 @@ async function loadData() {
   S.loadedAt = Date.now();
 }
 
+/**
+ * Modo libre (sin ranking): las compras se hacen al instante, al precio que se está viendo.
+ * Con cuenta online se compite en el ranking: órdenes al próximo cierre, sin trampas.
+ */
+function instantStocks() {
+  return S.store?.mode !== "online";
+}
+
 function recompute() {
   const mine = S.actions;
-  S.stocks = replayStocks(mine.filter((a) => a.game === "stocks"), S.assets, CONFIG.STOCKS_INITIAL);
+  S.stocks = replayStocks(mine.filter((a) => a.game === "stocks"), S.assets, CONFIG.STOCKS_INITIAL,
+    { instant: instantStocks() });
   S.bets = replayBets(mine.filter((a) => a.game === "bets"), S.events, CONFIG.BETS_INITIAL, CONFIG.MAX_LEGS);
 }
 
@@ -54,6 +63,7 @@ export const ctx = {
   S,
   canPlay: () => !!S.store?.user && !S.store.initError,
   online: () => S.store?.mode === "online",
+  instantStocks,
   async act(game, kind, payload) {
     if (!ctx.canPlay()) {
       openAuth();

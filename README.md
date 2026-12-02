@@ -49,7 +49,7 @@ gh repo create al-cierre --public --source . --push
 2. Andá a la pestaña **Actions** → workflow **"Robot diario y publicación"** → **Run workflow**.
 3. Cuando termine (2-3 minutos), la página queda en `https://TU-USUARIO.github.io/al-cierre/`.
 
-Desde ahí el robot corre solo a las **00:30** y a las **12:00** (hora argentina).
+Desde ahí el robot corre solo a las **00:41**, a las **06:23** (respaldo) y a las **12:17** (hora argentina). GitHub puede demorar las corridas programadas varios minutos, y a veces una se pierde.
 
 > Si GitHub alguna vez desactiva el robot por inactividad (pasa después de 60 días sin cambios en el repo), se reactiva con un clic en la pestaña Actions.
 
@@ -94,7 +94,8 @@ Tests de las reglas de cálculo: `node --test tests/engine.test.mjs`.
 
 ## Reglas importantes (resumen)
 
-- **Inversiones:** toda orden se ejecuta al próximo precio de cierre. Acciones e índices cierran a las 18:00 ARG (17:00 de marzo a noviembre), oro 15:30, petróleo 16:30 y cripto 21:00. Las órdenes pendientes se pueden cancelar hasta ese cierre.
+- **Inversiones, modo libre** (sin Supabase, sin ranking): se compra y se vende en el momento, al último precio de cierre publicado.
+- **Inversiones, modo competición** (con cuenta, cuenta para el ranking): toda orden se ejecuta al próximo precio de cierre. Acciones e índices cierran a las 18:00 ARG (17:00 de marzo a noviembre), oro 15:30, petróleo 16:30 y cripto 21:00. Las órdenes pendientes se pueden cancelar hasta ese cierre. El ranking siempre recalcula con esta regla.
 - **Apuestas:** cuota de apertura congelada. Se apuesta hasta las 23:59 del día anterior al partido. 1X2 a los 90 minutos: si hay alargue o penales, cuenta empate. En ese caso Más/Menos goles se anula.
 - **Juego limpio:** la hora de cada jugada la pone el servidor, y nada se puede borrar ni modificar.
 

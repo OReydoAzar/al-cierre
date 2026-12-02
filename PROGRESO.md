@@ -14,6 +14,15 @@
 - Pidió: velas diarias en acciones; tablas de posiciones por liga en apuestas;
   y "cualquier otra cosa que le guste a los jugadores".
 
+## Decisión 02/12/2026: dos modos en Inversiones
+- **Libre** (modo local / sin ranking): compra y venta AL INSTANTE al último cierre publicado que ve el jugador
+  (payload.day). Si alguien hace trampa con el atraso del precio, que la haga.
+- **Competición** (online, ranking): orden al próximo cierre, se puede cancelar hasta el cierre.
+  El ranking recalcula siempre con `{ instant: false }`, ignora el precio que manda el cliente.
+- Pendiente de decidir con el usuario: ¿cartera libre aparte para los que tienen cuenta?
+- Arreglado: recuadro "Último cierre" contaba como ganancia lo comprado justo en ese cierre.
+- Arreglado: el cron del robot nunca se disparó (0 corridas programadas al 02/12); se movió a minutos no en punto + respaldo.
+
 ## Fuentes de datos (verificadas 01/12/2026, todas gratis y sin clave)
 - Precios: Yahoo Finance chart API v8 (con User-Agent).
 - Fútbol: ESPN API pública (scoreboard por mes `?dates=YYYYMM`): partidos, resultados, escudos,
@@ -23,14 +32,14 @@
 
 ## Arquitectura
 - Sitio estático (HTML + JS sin build) en GitHub Pages. Librerías en `vendor/` (Lightweight Charts 4.2.3, supabase-js 2).
-- Robot `.github/workflows/robot.yml` (00:30 y 12:00 ARG) corre `scripts/*.py` (solo stdlib) → commit de `data/*.json` → deploy Pages.
+- Robot `.github/workflows/robot.yml` (00:41, 06:23 respaldo y 12:17 ARG) corre `scripts/*.py` (solo stdlib) → commit de `data/*.json` → deploy Pages.
 - Jugadores: Supabase con tabla append-only `actions` (hora del servidor por trigger). `supabase/schema.sql`.
   Si `js/config.js` no tiene claves → modo local (localStorage), sin ranking.
 - Motores deterministas `js/engine-stocks.js` y `js/engine-bets.js`: recalculan todo desde las acciones + datos.
 
 ## Estado
 - [x] Scripts de datos (precios, fútbol, tablas) — probados con datos reales
-- [x] Motores de cálculo + tests (`node --test tests/engine.test.mjs`, 12 OK)
+- [x] Motores de cálculo + tests (`node --test tests/engine.test.mjs`, 20 OK)
 - [x] Almacenamiento (local / Supabase) + SQL
 - [x] UI Inversiones (velas + volumen + medias, marcadores de mis operaciones, ticket, pendientes/cancelar, cartera + dona, rendimiento vs S&P, historial)
 - [x] UI Apuestas (partidos por día con forma, cupón simple/combinada, mis apuestas + gráfico, tablas con zonas y forma, resultados)
