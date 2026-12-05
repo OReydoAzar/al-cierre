@@ -117,7 +117,7 @@ function oddsBtn(ev, m, s, lbl, open, wide = false) {
   if (!o) return "";
   const selected = slip.some((x) => x.e === ev.id && x.m === m && x.s === s);
   return `<button class="odds-btn ${wide ? "wide" : ""} ${selected ? "sel" : ""}" data-e="${esc(ev.id)}" data-m="${m}" data-s="${s}"
-    ${open ? "" : "disabled"} title="Probabilidad implícita: ${Math.round(100 / o)}%"><span class="ol">${esc(lbl)}</span><span class="ov">${fmtOdds(o)}</span></button>`;
+    ${open ? "" : "disabled"} title="Para EV 0 tendría que cumplirse el ${(100 / o).toFixed(1)}% de las veces"><span class="ol">${esc(lbl)}</span><span class="ov">${fmtOdds(o)}</span><span class="op">${Math.round(100 / o)}%</span></button>`;
 }
 
 function matchHtml(S, ev, form, mine, now, showLeague) {

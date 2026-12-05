@@ -299,9 +299,10 @@ svg.spark { display: block; }
 .odds-btn.wide { width: 66px; }
 .odds-btn .ol { display: block; font-size: 10px; color: var(--muted); font-weight: 650; }
 .odds-btn .ov { display: block; font-weight: 750; font-variant-numeric: tabular-nums; }
+.odds-btn .op { display: block; font-size: 10px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .odds-btn:hover:not(:disabled) { border-color: var(--accent); }
 .odds-btn.sel { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.odds-btn.sel .ol { color: var(--accent-ink); }
+.odds-btn.sel .ol, .odds-btn.sel .op { color: var(--accent-ink); }
 .odds-btn:disabled { opacity: .4; cursor: not-allowed; }
 .odds-btn.won { border-color: var(--up); background: var(--up-bg); }
 .m-closed { font-size: 12px; color: var(--muted); text-align: right; max-width: 220px; }
