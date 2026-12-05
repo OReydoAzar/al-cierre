@@ -46,10 +46,21 @@ function team(S, id) {
   return S.data.football.teams[id] || { n: "?", s: "?", ab: "", logo: "" };
 }
 
-function teamHtml(S, id, { score = null, form = null, lose = false } = {}) {
+function posOf(S, lg, id) {
+  const gs = S.data.standings?.leagues?.[lg]?.groups || [];
+  for (const g of gs) {
+    const r = g.rows.find((x) => x.t === id);
+    if (r) return { pos: r.pos, zone: g.name };
+  }
+  return null;
+}
+
+function teamHtml(S, id, { score = null, form = null, lose = false, lg = null } = {}) {
   const t = team(S, id);
+  const p = lg ? posOf(S, lg, id) : null;
+  const posTag = p ? `<span class="tpos" title="Posición en la tabla${p.zone ? ` (${esc(p.zone)})` : ""}">${p.pos}º</span>` : "";
   const img = t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`;
-  return `<div class="team">${img}<span class="tn" ${lose ? 'style="color:var(--muted);font-weight:500"' : ""}>${esc(t.n)}</span>${form ? formHtml(form) : ""}${
+  return `<div class="team">${img}${posTag}<span class="tn" ${lose ? 'style="color:var(--muted);font-weight:500"' : ""}>${esc(t.n)}</span>${form ? formHtml(form) : ""}${
     score != null ? `<span class="sc">${score}</span>` : ""}</div>`;
 }
 
@@ -125,7 +136,7 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
   return `<div class="match">
     <div class="m-time"><div class="t">${fmtTime(ko)}</div>${showLeague ? `<div class="lg">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</div>` : ""}
       ${mine.has(ev.id) ? `<div style="margin-top:4px"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
-    <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h) })}${teamHtml(S, ev.a, { form: form.get(ev.a) })}</div>
+    <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h), lg: ev.lg })}${teamHtml(S, ev.a, { form: form.get(ev.a), lg: ev.lg })}</div>
     ${right}
   </div>`;
 }
