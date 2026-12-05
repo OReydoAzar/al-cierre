@@ -21,6 +21,7 @@ let stake = "";
 let misFilter = "pend";
 let tablaLg = "arg.1";
 let tablaPrev = false;
+let resaltar = null; // equipos a sombrear en la tabla (se borra al salir de Tablas)
 let resLg = "all";
 let charts = [];
 
@@ -134,7 +135,7 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
     right = `<div class="m-closed">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""}` : "Las cuotas aparecen unos días antes del partido"}</div>`;
   }
   return `<div class="match">
-    <div class="m-time"><div class="t">${fmtTime(ko)}</div>${showLeague ? `<div class="lg">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</div>` : ""}
+    <div class="m-time"><div class="t">${fmtTime(ko)}</div><a class="lg lg-link" href="#/apuestas/tablas" data-vlg="${esc(ev.lg)}" data-vh="${esc(ev.h)}" data-va="${esc(ev.a)}" title="Ver la tabla de la liga con estos equipos resaltados">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</a>
       ${mine.has(ev.id) ? `<div style="margin-top:4px"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
     <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h), lg: ev.lg })}${teamHtml(S, ev.a, { form: form.get(ev.a), lg: ev.lg })}</div>
     ${right}
@@ -340,7 +341,8 @@ function tablasHtml(ctx) {
       const rows = g.rows.map((r) => {
         if (r.nd) zones.set(r.nd, r.nc);
         const t = team(S, r.t);
-        return `<tr><td class="pos">${r.nc ? `<i style="background:${esc(r.nc)}"></i>` : ""}${r.pos ?? ""}</td>
+        const hl = !tablaPrev && resaltar && resaltar.lg === tablaLg && (r.t === resaltar.h || r.t === resaltar.a);
+        return `<tr${hl ? ' class="hl"' : ""}><td class="pos">${r.nc ? `<i style="background:${esc(r.nc)}"></i>` : ""}${r.pos ?? ""}</td>
           <td><div class="team">${t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span class="tn">${esc(t.n)}</span></div></td>
           <td class="num">${r.pj ?? ""}</td><td class="num">${r.g ?? ""}</td><td class="num">${r.e ?? ""}</td><td class="num">${r.p ?? ""}</td>
           <td class="num">${r.gf ?? ""}</td><td class="num">${r.gc ?? ""}</td><td class="num ${cls(r.dg || 0)}">${r.dg > 0 ? "+" : ""}${r.dg ?? ""}</td>
@@ -405,6 +407,7 @@ export function render(root, ctx, args) {
   destroy();
   const { S } = ctx;
   if (args[0] && SUBS.some(([k]) => k === args[0])) sub = args[0];
+  if (sub !== "tablas") resaltar = null;
   const pend = S.bets.bets.filter((b) => b.status === "pendiente").length;
   const content = sub === "mis" ? misHtml(ctx) : sub === "tablas" ? tablasHtml(ctx) : sub === "resultados" ? resultadosHtml(ctx) : partidosHtml(ctx);
   const upd = Date.parse(S.data.football.updated);
@@ -414,6 +417,12 @@ export function render(root, ctx, args) {
     ${cardsHtml(S)}
     <nav class="subtabs">${SUBS.map(([k, l]) => `<a href="#/apuestas/${k}" class="${sub === k ? "active" : ""}">${l}${k === "mis" && pend ? `<span class="count">${pend}</span>` : ""}</a>`).join("")}</nav>
     <div id="bets-content">${content}</div>`;
+
+  // Link de la liga -> tabla con los dos equipos resaltados
+  root.querySelectorAll("a[data-vlg]").forEach((a) => a.addEventListener("click", () => {
+    tablaLg = a.dataset.vlg; tablaPrev = false;
+    resaltar = { lg: a.dataset.vlg, h: a.dataset.vh, a: a.dataset.va };
+  }));
 
   // Filtros de liga
   root.querySelectorAll("[data-lg]").forEach((b) => b.addEventListener("click", () => { league = b.dataset.lg; ctx.rerender(); }));
