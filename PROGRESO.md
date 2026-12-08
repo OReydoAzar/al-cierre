@@ -73,7 +73,7 @@
   (`timeValid: false` → `tv: 0` en football.json) → hasta las 23:59 del día anterior.
 - El motor revalida con el horario vigente: si se adelanta un partido, se rechazan las apuestas posteriores.
 
-## Fantasy (EN CONSTRUCCIÓN desde 08/12)
+## Fantasy (HECHO 08/12, commits locales; falta push + SQL del usuario)
 Decisiones del usuario (08/12): SIN capitán; tope de 2 jugadores por club; sin presupuesto; 1 ARQ + 4 DEF + 4 VOL + 2 DEL.
 Puntos = tabla oficial del Fantasy Premier League (verificada en premierleague.com/en/news/2174909), menos lo que ESPN no da:
   minutos <60: 1 / 60+: 2 · gol ARQ 10, DEF 6, VOL 5, DEL 4 · asistencia 3 · valla invicta (60+ min) ARQ/DEF 4, VOL 1 ·
@@ -86,6 +86,12 @@ Diseño técnico:
   estadísticas por partido terminado → `data/fantasy/<AAAA-MM-DD>.json` (congeladas al leerlas, 3 h después del inicio).
 - Motor `js/engine-fantasy.js` (puntaje en JS), vista `js/view-fantasy.js`, ranking en `js/view-ranking.js`.
 - Supabase: jugada `game='fantasy'`, `kind='team'`, payload `{p:[11 ids]}` → hay que ampliar los check (SQL al usuario).
+
+Estado 08/12: robot, motor (6 tests), pantalla (cancha + buscador, puntos por fecha con detalle, mejores jugadores),
+ranking (puntos, ganador de la fecha, ver equipo ajeno solo de la fecha en curso), reglas. Probado en Chrome (escritorio,
+celular, claro/oscuro) con datos reales de la semana 01/12-08/12 (62 partidos), sin errores de consola.
+Jugadores en `data/fantasy-players.json` (se reescribe solo si cambia, para no inflar el repo).
+Para el usuario: volver a correr `supabase/schema.sql` entero en Supabase (amplía los check de `actions`).
 
 ## Propuesta original del fantasy (08/12)
 - Factible a $0: ESPN da planteles con posición (G/D/M/F) y estadísticas por jugador y partido
