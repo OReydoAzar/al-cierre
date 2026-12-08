@@ -73,7 +73,21 @@
   (`timeValid: false` → `tv: 0` en football.json) → hasta las 23:59 del día anterior.
 - El motor revalida con el horario vigente: si se adelanta un partido, se rechazan las apuestas posteriores.
 
-## Propuesta: tercer sector "Fantasy" (esperando el OK del usuario)
+## Fantasy (EN CONSTRUCCIÓN desde 08/12)
+Decisiones del usuario (08/12): SIN capitán; tope de 2 jugadores por club; sin presupuesto; 1 ARQ + 4 DEF + 4 VOL + 2 DEL.
+Puntos = tabla oficial del Fantasy Premier League (verificada en premierleague.com/en/news/2174909), menos lo que ESPN no da:
+  minutos <60: 1 / 60+: 2 · gol ARQ 10, DEF 6, VOL 5, DEL 4 · asistencia 3 · valla invicta (60+ min) ARQ/DEF 4, VOL 1 ·
+  cada 3 atajadas +1 · penal atajado +5 · penal errado -2 · cada 2 goles recibidos ARQ/DEF -1 · amarilla -1 · roja -3 (incluye la amarilla) · gol en contra -2.
+  NO: bonus (BPS) ni contribuciones defensivas (ESPN no da quites/despejes/intercepciones).
+Diseño técnico:
+- Fecha = martes 12:00 ART (15:00 UTC) a martes siguiente. Equipo para la fecha = último equipo válido guardado antes del inicio.
+- Fecha de prueba 08/12-15/12 (no cuenta); la primera que cuenta empieza el 15/12.
+- Robot `scripts/update_fantasy.py`: planteles (1 vez por día) → `data/fantasy.json` (players + historial de club/posición);
+  estadísticas por partido terminado → `data/fantasy/<AAAA-MM-DD>.json` (congeladas al leerlas, 3 h después del inicio).
+- Motor `js/engine-fantasy.js` (puntaje en JS), vista `js/view-fantasy.js`, ranking en `js/view-ranking.js`.
+- Supabase: jugada `game='fantasy'`, `kind='team'`, payload `{p:[11 ids]}` → hay que ampliar los check (SQL al usuario).
+
+## Propuesta original del fantasy (08/12)
 - Factible a $0: ESPN da planteles con posición (G/D/M/F) y estadísticas por jugador y partido
   (`summary?event=ID` → rosters: titular/entró, goles, asistencias, atajadas, goles recibidos, amarillas, rojas, goles en contra, remates; cambios con minuto en keyEvents).
 - ESPN NO da calificaciones (notas tipo SofaScore) → puntaje propio por estadísticas, estilo Fantasy de la Premier.
