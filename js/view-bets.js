@@ -7,9 +7,17 @@ import { lineChart } from "./charts.js";
 import { errorEs } from "./store.js";
 import { EPS, artDateKey, cls, esc, fmtDate, fmtDateTime, fmtDayLong, fmtMoney, fmtNum, fmtOdds, fmtPct, fmtTime, toast } from "./util.js";
 
-export const LEAGUE_ORDER = ["arg.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
-export const LEAGUE_SHORT = { "arg.1": "Argentina", "eng.1": "Premier League", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1" };
-const LEAGUE_TINY = { "arg.1": "Argentina", "eng.1": "Premier", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1" };
+export const LEAGUE_ORDER = ["arg.1", "conmebol.libertadores", "uefa.champions", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
+export const LEAGUE_SHORT = {
+  "arg.1": "Argentina", "conmebol.libertadores": "Libertadores", "uefa.champions": "Champions League",
+  "eng.1": "Premier League", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1",
+};
+const LEAGUE_TINY = {
+  "arg.1": "Argentina", "conmebol.libertadores": "Libertadores", "uefa.champions": "Champions",
+  "eng.1": "Premier", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1",
+};
+// Copas: la Libertadores arranca en febrero; hasta que ESPN publica el calendario no hay partidos.
+const CUPS = new Set(["uefa.champions", "conmebol.libertadores"]);
 const SUBS = [["partidos", "Partidos"], ["mis", "Mis apuestas"], ["tablas", "Tablas"], ["resultados", "Resultados"]];
 
 let sub = "partidos";
@@ -163,8 +171,11 @@ function partidosHtml(ctx) {
     body += matchHtml(S, e, form, mine, now, league === "all");
   }
   if (!list.length) {
+    const cupMsg = league === "conmebol.libertadores"
+      ? "La Libertadores se juega de febrero a noviembre: los partidos aparecen cuando se publica el calendario."
+      : league === "uefa.champions" ? "La Champions se juega entre semana (martes, miércoles y a veces jueves)." : "";
     body = `<div class="empty"><b>No hay partidos ${showAll ? "en los próximos días" : "abiertos para apostar"}</b>
-      ${showAll ? "" : "Las cuotas de apertura aparecen unos días antes de cada partido. Probá con «Todos» para ver el calendario."}</div>`;
+      ${cupMsg || (showAll ? "" : "Las cuotas de apertura aparecen unos días antes de cada partido. Probá con «Todos» para ver el calendario.")}</div>`;
   }
   return `<div class="filters">${leagueChips(S, league, "lg", counts)}<span class="sp"></span>
       <div class="seg" id="show-seg"><button data-all="0" class="${!showAll ? "active" : ""}">Abiertos</button><button data-all="1" class="${showAll ? "active" : ""}">Todos</button></div></div>
@@ -359,7 +370,9 @@ function tablasHtml(ctx) {
   }
   const note = !tablaPrev
     ? "La forma se calcula con los partidos que el juego tiene guardados (incluye alargue y penales)."
-    : tablaLg === "arg.1" ? "Fase de zonas. El campeón de cada torneo se definió después, en los playoffs." : "Tabla final de la temporada anterior.";
+    : tablaLg === "arg.1" ? "Fase de zonas. El campeón de cada torneo se definió después, en los playoffs."
+    : CUPS.has(tablaLg) ? "Fase de grupos / liga de la edición anterior. Después se jugaron las eliminatorias."
+    : "Tabla final de la temporada anterior.";
   return `<div class="filters">${leagueChips(S, tablaLg, "tlg")}<span class="sp"></span>
       <div class="seg" id="season-seg"><button data-prev="0" class="${!tablaPrev ? "active" : ""}">Temporada actual</button><button data-prev="1" class="${tablaPrev ? "active" : ""}">Anterior</button></div></div>${body}
     <div class="faint" style="font-size:12px">${note}</div>`;
@@ -413,7 +426,7 @@ export function render(root, ctx, args) {
   const upd = Date.parse(S.data.football.updated);
   root.innerHTML = `
     <div class="page-h"><h1>Apuestas</h1><span class="sp"></span>
-      <span class="data-age">Partidos y resultados al ${esc(fmtDateTime(upd))} · 5 ligas de Europa + Argentina</span></div>
+      <span class="data-age">Partidos y resultados al ${esc(fmtDateTime(upd))} · 6 ligas + Champions y Libertadores</span></div>
     ${cardsHtml(S)}
     <nav class="subtabs">${SUBS.map(([k, l]) => `<a href="#/apuestas/${k}" class="${sub === k ? "active" : ""}">${l}${k === "mis" && pend ? `<span class="count">${pend}</span>` : ""}</a>`).join("")}</nav>
     <div id="bets-content">${content}</div>`;

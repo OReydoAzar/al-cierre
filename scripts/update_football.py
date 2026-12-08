@@ -20,6 +20,8 @@ LEAGUES = [
     dict(id="ita.1", name="Serie A", country="Italia"),
     dict(id="fra.1", name="Ligue 1", country="Francia"),
     dict(id="arg.1", name="Liga Profesional", country="Argentina"),
+    dict(id="uefa.champions", name="Champions League", country="Europa"),
+    dict(id="conmebol.libertadores", name="Copa Libertadores", country="Sudamérica"),
 ]
 
 BASE = "https://site.api.espn.com/apis"
@@ -178,6 +180,15 @@ def update_events(store, teams, league_id, raw_events, now):
     return seen
 
 
+# Notas completas (copas): se comparan sin mayúsculas
+NOTE_FULL_ES = {
+    "qualifies for round of 16": "Clasifica a octavos",
+    "knockout phase playoffs - seeded": "Playoff de eliminación (cabeza de serie)",
+    "knockout phase playoffs - unseeded": "Playoff de eliminación",
+    "qualifies for sudamericana ko playoffs": "Pasa a la Sudamericana (playoff)",
+    "eliminated": "Eliminado",
+}
+
 NOTE_ES = [
     ("Champions League", "Champions League"),
     ("Europa League", "Europa League"),
@@ -194,6 +205,9 @@ NOTE_ES = [
 def note_es(desc):
     if not desc:
         return ""
+    full = NOTE_FULL_ES.get(desc.strip().lower())
+    if full:
+        return full
     out = desc
     for en, es in NOTE_ES:
         out = out.replace(en, es)
@@ -230,7 +244,9 @@ def fetch_standings(league_id, teams, query=""):
                 row["nd"] = note_es(note.get("description", ""))
             rows.append(row)
         rows.sort(key=lambda r: (r.get("pos") or 999))
-        name = (ch.get("name") or "").replace("Group ", "Zona ")
+        # "2025 CONMEBOL Libertadores - Group A" -> "Grupo A" (en Argentina se dice "Zona")
+        name = (ch.get("name") or "").split(" - ")[-1]
+        name = name.replace("Group ", "Zona " if league_id == "arg.1" else "Grupo ")
         groups.append({"name": name if len(children) > 1 else "", "rows": rows})
     return {"season": season, "groups": groups}
 

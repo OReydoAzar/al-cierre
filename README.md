@@ -3,7 +3,7 @@
 Juego web con dos pestañas, cada una con capital ficticio:
 
 - **Inversiones** (US$ 10.000): 13 activos reales (índices, tecnológicas, MercadoLibre, oro, petróleo, Bitcoin, Ethereum). Velas diarias, órdenes que se ejecutan **al precio de cierre**, cartera, y comparación contra el S&P 500.
-- **Apuestas** (US$ 1.000): partidos de las 5 grandes ligas de Europa + Liga Profesional argentina, con **cuotas de apertura congeladas**. Apuestas simples y combinadas, tablas de posiciones con forma de cada equipo, resultados.
+- **Apuestas** (US$ 1.000): partidos de las 5 grandes ligas de Europa + Liga Profesional argentina + Champions League y Copa Libertadores, con **cuotas de apertura congeladas**. Apuestas simples y combinadas, tablas de posiciones con forma de cada equipo, resultados.
 - **Ranking** entre amigos y página de reglas.
 
 Todo cuesta **US$ 0**: GitHub Pages (la página), GitHub Actions (el robot diario) y Supabase (cuentas y ranking), en sus planes gratis.

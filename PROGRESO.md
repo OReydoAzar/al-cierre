@@ -33,7 +33,7 @@
 ## Fuentes de datos (verificadas 01/12/2026, todas gratis y sin clave)
 - Precios: Yahoo Finance chart API v8 (con User-Agent).
 - Fútbol: ESPN API pública (scoreboard por mes `?dates=YYYYMM`): partidos, resultados, escudos,
-  y **cuotas DraftKings con apertura ("open")**: 1X2 y Más/Menos. Ligas: eng.1, esp.1, ger.1, ita.1, fra.1, arg.1.
+  y **cuotas DraftKings con apertura ("open")**: 1X2 y Más/Menos. Ligas: eng.1, esp.1, ger.1, ita.1, fra.1, arg.1, uefa.champions, conmebol.libertadores (08/12).
 - Tablas: ESPN standings (Argentina viene en Zona A / Zona B).
 - => No hace falta The Odds API ni ninguna clave.
 
