@@ -6,6 +6,7 @@ Lee la URL y la clave pública de js/config.js. Si todavía no están configurad
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 from common import ROOT, UA
@@ -27,6 +28,11 @@ def main():
         with urllib.request.urlopen(req, timeout=30) as r:
             print("Supabase OK:", r.status)
     except Exception as e:  # noqa: BLE001
+        # 42501 = "permiso denegado": es lo esperado sin haber ingresado (ver schema.sql)
+        # y confirma que la base respondió.
+        if isinstance(e, urllib.error.HTTPError) and b"42501" in e.read():
+            print("Supabase OK: la base respondió")
+            return
         print("Supabase no respondió:", e, file=sys.stderr)
         sys.exit(1)
 

@@ -2,8 +2,8 @@
 // son las dos claves de Supabase (ver README.md, paso 3). Si quedan vacías, el juego
 // funciona en "modo local": cada uno juega en su navegador y no hay ranking.
 export const CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://jxnhezpaffedvpektsto.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_SJ8Wx4m2R5zfOwTTYdRnCw_KIBeL-fh",
 
   // Capital inicial de cada juego (en USD ficticios)
   STOCKS_INITIAL: 10000,
