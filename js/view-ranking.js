@@ -4,8 +4,11 @@
 import { CONFIG } from "./config.js";
 import { benchReturn, portfolio, replayStocks } from "./engine-stocks.js";
 import { replayBets } from "./engine-bets.js";
+import { POS_SHORT, countingFechas, fechaStartMs, lineupFor, replayFantasy, seasonOf, teamFecha } from "./engine-fantasy.js";
+import { fechaData, loadFantasy } from "./view-fantasy.js";
+import { logoUrl } from "./view-bets.js";
 import { errorEs } from "./store.js";
-import { cls, esc, fmtMoney, fmtOdds, fmtPct, toast } from "./util.js";
+import { cls, esc, fmtDate, fmtMoney, fmtOdds, fmtPct, toast } from "./util.js";
 
 const LS_GROUP = "alcierre.group";
 const TTL = 120000;
@@ -35,7 +38,13 @@ async function loadGroups(S) {
 async function loadRanking(ctx, g) {
   const { S } = ctx;
   const ids = g.members.map((m) => m.user_id);
-  const [players, actions] = await Promise.all([S.store.players(ids), S.store.actionsOf(ids)]);
+  const [players, actions, fz] = await Promise.all([
+    S.store.players(ids), S.store.actionsOf(ids),
+    loadFantasy().catch((e) => { console.warn(e); return null; }),
+  ]);
+  const F = fz?.meta || null;
+  const files = F ? fechaData() : null;
+  const rowsF = F ? [] : null;
   const byUser = new Map();
   for (const a of actions) {
     if (!byUser.has(a.user_id)) byUser.set(a.user_id, []);
@@ -54,6 +63,11 @@ async function loadRanking(ctx, g) {
       id: p.id, nick: p.nickname, value: pf.value, ret: pf.ret, vs: bench == null ? null : pf.ret - bench,
       trades: st.orders.filter((o) => o.status === "ejecutada").length, top: pf.positions[0]?.name || null, active: sa.length > 0,
     });
+    if (F) {
+      const rep = replayFantasy(acts.filter((a) => a.game === "fantasy"), F);
+      const se = seasonOf(F, rep, files);
+      rowsF.push({ id: p.id, nick: p.nickname, total: se.total, last: se.last, played: se.played, rep, active: rep.valid.length > 0 });
+    }
     const bt = replayBets(ba, S.events, CONFIG.BETS_INITIAL, CONFIG.MAX_LEGS);
     rowsB.push({
       id: p.id, nick: p.nickname, equity: bt.equity, profit: bt.profit, roi: bt.roi, hit: bt.hitRate,
@@ -62,7 +76,8 @@ async function loadRanking(ctx, g) {
   }
   rowsS.sort((a, b) => b.value - a.value || (b.active ? 1 : 0) - (a.active ? 1 : 0));
   rowsB.sort((a, b) => b.equity - a.equity || (b.active ? 1 : 0) - (a.active ? 1 : 0));
-  return { at: Date.now(), rowsS, rowsB };
+  rowsF?.sort((a, b) => b.total - a.total || (b.last?.pts ?? -1) - (a.last?.pts ?? -1) || (b.active ? 1 : 0) - (a.active ? 1 : 0));
+  return { at: Date.now(), rowsS, rowsB, rowsF, F };
 }
 
 const MEDAL = ["🥇", "🥈", "🥉"];
@@ -170,8 +185,58 @@ function tablesHtml(ctx, data) {
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Saldo</th><th class="num">Ganancia</th>
           <th class="num">ROI</th><th class="num">Aciertos</th><th class="num">Apuestas</th><th class="num">Mejor cuota</th></tr></thead><tbody>${bets}</tbody></table></div></div>
     </div>
+    ${fantasyHtml(ctx, data)}
     <p class="faint" style="font-size:12px;margin-top:12px">«vs S&amp;P» es la diferencia entre tu rendimiento y el del S&amp;P 500 desde tu primera operación:
       si es positiva, le estás ganando a comprar el índice y olvidarte. ROI = ganancia / total apostado en apuestas resueltas.</p>`;
+}
+
+function fantasyHtml(ctx, data) {
+  const me = ctx.S.store.user?.id;
+  const F = data.F;
+  if (!data.rowsF) {
+    return `<div class="panel" style="margin-top:16px"><div class="panel-h"><h3>Fantasy</h3></div>
+      <div class="empty">Todavía no hay datos del fantasy.</div></div>`;
+  }
+  const closed = countingFechas(F).filter((f) => f.done);
+  const lastF = closed[closed.length - 1];
+  let winner = "";
+  if (lastF) {
+    const best = Math.max(...data.rowsF.map((r) => (r.last?.id === lastF.id ? r.last.pts : -Infinity)));
+    const ws = data.rowsF.filter((r) => r.last?.id === lastF.id && r.last.pts === best && best > 0);
+    if (ws.length) winner = `Fecha ${lastF.num}: ganó <b>${ws.map((r) => esc(r.nick)).join(" y ")}</b> con ${best} pts`;
+  }
+  const rows = data.rowsF.map((r, i) => `<tr class="clickable ${r.id === me ? "me" : ""}" data-fx="${esc(r.id)}" title="Ver su equipo de la fecha en curso">${pos(i)}
+      <td><b>${esc(r.nick)}</b>${r.id === me ? ' <span class="chip wait">vos</span>' : ""}${!r.active ? ' <span class="faint" style="font-size:12px">· sin equipo todavía</span>' : ""}</td>
+      <td class="num"><b>${r.total}</b></td><td class="num">${r.last && lastF && r.last.id === lastF.id ? r.last.pts : "–"}</td>
+      <td class="num">${r.played}</td></tr>`).join("");
+  const first = countingFechas(F)[0];
+  return `<div class="panel" style="margin-top:16px"><div class="panel-h"><h3>Fantasy</h3><span class="sp"></span>
+      <span class="faint" style="font-size:12px">${winner || (first ? `La fecha 1 arranca el ${esc(fmtDate(Date.parse(first.s)))} 12:00` : "por puntos de la temporada")}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Puntos</th>
+      <th class="num">${lastF ? `Fecha ${lastF.num}` : "Última fecha"}</th><th class="num">Fechas jugadas</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/** Equipo de otro jugador: solo el de la fecha que ya empezó (el de la próxima no se muestra). */
+function showTeam(ctx, data, uid) {
+  const { S } = ctx;
+  const r = data.rowsF?.find((x) => x.id === uid);
+  const F = data.F;
+  if (!r || !F) return;
+  const start = fechaStartMs(Date.now());
+  const f = F.fechas.find((x) => Date.parse(x.s) === start);
+  const lu = lineupFor(r.rep, start);
+  let body;
+  if (!lu) body = `<p class="muted" style="margin:0">No tenía equipo cuando empezó esta fecha.</p>`;
+  else {
+    const res = teamFecha(F, fechaData().get(f?.id), lu.ids, start);
+    body = `<table class="tbl"><tbody>${res.players.map((p) => {
+      const t = S.data.football.teams[p.team] || {};
+      return `<tr><td><span class="fx-pos ${p.pos}">${POS_SHORT[p.pos]}</span></td>
+        <td><div class="team">${t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span class="tn">${esc(p.name)}</span></div></td>
+        <td class="num"><b>${p.pts}</b></td></tr>`;
+    }).join("")}</tbody><tfoot><tr><td colspan="2"><b>Total de la fecha</b></td><td class="num"><b>${res.total}</b></td></tr></tfoot></table>`;
+  }
+  ctx.modal(`Equipo de ${r.nick}`, `<p class="faint" style="margin:0 0 10px;font-size:12px">Fecha en curso (desde el ${esc(fmtDate(start))} 12:00). Los cambios que haga para la próxima no se ven hasta que empiece.</p>${body}`);
 }
 
 function drawGroup(root, ctx, groups, g) {
@@ -221,7 +286,10 @@ function drawGroup(root, ctx, groups, g) {
   });
 
   const body = root.querySelector("#rk-body");
-  const show = (data) => { body.innerHTML = tablesHtml(ctx, data); };
+  const show = (data) => {
+    body.innerHTML = tablesHtml(ctx, data);
+    body.querySelectorAll("[data-fx]").forEach((tr) => tr.addEventListener("click", () => showTeam(ctx, data, tr.dataset.fx)));
+  };
   const hit = rankCache.get(g.id);
   if (hit && Date.now() - hit.at < TTL) { show(hit); return; }
   loadRanking(ctx, g).then((data) => {

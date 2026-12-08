@@ -4,7 +4,9 @@
 Se corre DESPUÉS de update_football.py (usa data/football.json para saber qué partidos terminaron).
 
 Salidas:
-- data/fantasy.json: fechas, jugadores y el historial de cambios de club/posición
+- data/fantasy-players.json: jugadores ({id: [nombre, club, posición(, 0 si ya no está en el plantel)]}).
+  Se reescribe solo si cambió algo, para no inflar el repositorio.
+- data/fantasy.json: fechas y el historial de cambios de club/posición
   (sirve para validar un equipo con los datos que había cuando se guardó).
 - data/fantasy/<AAAA-MM-DD>.json: estadísticas de cada jugador en cada partido de esa fecha.
   Se CONGELAN la primera vez que se leen (3 horas después del inicio del partido).
@@ -12,6 +14,7 @@ Salidas:
 Los puntos NO se calculan acá: los calcula js/engine-fantasy.js a partir de estas estadísticas.
 """
 import datetime as dt
+import json
 import os
 import sys
 
@@ -219,6 +222,7 @@ def update_fechas(fz, events, now):
     changed_any = False
     for s, e in fecha_windows(now):
         fid = s.strftime("%Y-%m-%d")
+        exists = os.path.exists(os.path.join(DATA_DIR, fecha_path(fid)))
         f = load_json(fecha_path(fid), {"id": fid, "ev": {}, "st": {}})
         evs = [x for x in events if x.get("lg") in COMPS and x.get("k") and s <= parse_iso(x["k"]) < e]
         changed = False
@@ -254,7 +258,7 @@ def update_fechas(fz, events, now):
             f["ev"][eid] = iso(now)
             changed = True
         done = now >= e and (pending == 0 or now > e + GIVE_UP)
-        if changed:
+        if changed or not exists:
             save_json(fecha_path(fid), f)
             changed_any = True
         counted = sum(1 for v in f["ev"].values() if v not in ("V", "ND"))
@@ -272,7 +276,10 @@ def main():
         print("Falta data/football.json", file=sys.stderr)
         sys.exit(1)
     events = fb.get("events", [])
-    fz = load_json("fantasy.json", {"players": {}, "prev": {}})
+    fz = load_json("fantasy.json", {"prev": {}})
+    fz.pop("players", None)
+    fz["players"] = load_json("fantasy-players.json", {}).get("players", {})
+    before = json.dumps(fz["players"], sort_keys=True)
     os.makedirs(os.path.join(DATA_DIR, "fantasy"), exist_ok=True)
 
     last = fz.get("rosters_at")
@@ -281,8 +288,12 @@ def main():
             fz["rosters_at"] = iso(now)
 
     update_fechas(fz, events, now)
+    players = fz.pop("players")
+    if json.dumps(players, sort_keys=True) != before:
+        save_json("fantasy-players.json", {"players": players})
     fz["updated"] = iso(now)
     fz["start"] = iso(START)
+    fz["count"] = len(players)
     save_json("fantasy.json", fz)
 
 

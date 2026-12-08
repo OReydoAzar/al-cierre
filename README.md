@@ -94,7 +94,7 @@ y abrí <http://localhost:8000>. (Abrir `index.html` con doble clic no funciona:
 
 Para actualizar los datos a mano: `python scripts/update_prices.py` y `python scripts/update_football.py`.
 
-Tests de las reglas de cálculo: `node --test tests/engine.test.mjs`.
+Tests de las reglas de cálculo: `node --test tests/engine.test.mjs tests/fantasy.test.mjs`.
 
 ---
 

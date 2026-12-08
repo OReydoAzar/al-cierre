@@ -5,10 +5,11 @@ import { indexEvents, replayBets } from "./engine-bets.js";
 import { esc, fmtDateTime, h, toast } from "./util.js";
 import * as Stocks from "./view-stocks.js";
 import * as Bets from "./view-bets.js";
+import * as Fantasy from "./view-fantasy.js";
 import * as Ranking from "./view-ranking.js";
 import * as Rules from "./view-rules.js";
 
-const VIEWS = { inversiones: Stocks, apuestas: Bets, ranking: Ranking, reglas: Rules };
+const VIEWS = { inversiones: Stocks, apuestas: Bets, fantasy: Fantasy, ranking: Ranking, reglas: Rules };
 
 const S = {
   data: null, assets: null, events: null, store: null,

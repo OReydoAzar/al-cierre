@@ -11,17 +11,23 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
--- Acciones de los jugadores: órdenes, cancelaciones y apuestas.
+-- Acciones de los jugadores: órdenes, cancelaciones, apuestas y equipos del fantasy.
 -- Es un registro de solo-agregar: nadie puede modificar ni borrar lo que ya hizo.
 create table if not exists public.actions (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  game text not null check (game in ('stocks', 'bets')),
-  kind text not null check (kind in ('order', 'cancel', 'bet')),
+  game text not null check (game in ('stocks', 'bets', 'fantasy')),
+  kind text not null check (kind in ('order', 'cancel', 'bet', 'team')),
   payload jsonb not null check (pg_column_size(payload) < 4000),
   created_at timestamptz not null default now()
 );
 create index if not exists actions_user_idx on public.actions (user_id, id);
+
+-- Juegos y jugadas permitidos. Se rehace siempre, así una base creada antes del fantasy queda al día.
+alter table public.actions drop constraint if exists actions_game_check;
+alter table public.actions add constraint actions_game_check check (game in ('stocks', 'bets', 'fantasy'));
+alter table public.actions drop constraint if exists actions_kind_check;
+alter table public.actions add constraint actions_kind_check check (kind in ('order', 'cancel', 'bet', 'team'));
 
 -- La hora y el dueño de cada acción los pone SIEMPRE el servidor:
 -- así nadie puede comprar "en el pasado" ni apostar a nombre de otro.

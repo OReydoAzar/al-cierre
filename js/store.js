@@ -59,6 +59,7 @@ const ERRORS_ES = [
   [/unable to validate email|invalid email/i, "El email no es válido."],
   [/rate limit|too many/i, "Demasiados intentos. Esperá un rato y probá de nuevo."],
   [/failed to fetch|network/i, "No hay conexión con el servidor. Revisá tu internet."],
+  [/actions_(game|kind)_check/i, "El servidor todavía no tiene habilitado el fantasy: falta correr el SQL actualizado en Supabase (README, paso 3)."],
 ];
 
 export function errorEs(err) {

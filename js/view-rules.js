@@ -1,6 +1,9 @@
 // Reglas del juego.
 import { CONFIG } from "./config.js";
+import { MAX_PER_CLUB, PTS } from "./engine-fantasy.js";
 import { fmtMoney } from "./util.js";
+
+const sg = (x) => (x > 0 ? `+${x}` : `${x}`);
 
 export function destroy() {}
 
@@ -59,18 +62,47 @@ export function render(root, ctx) {
       </ul>
     </section>
 
+    <section><h2>Fantasy</h2>
+      <ul>
+        <li>Armás un equipo de 11 en <b>4-4-2</b>: 1 arquero, 4 defensores, 4 volantes y 2 delanteros. <b>Sin presupuesto</b>:
+          podés elegir a cualquier jugador de las 6 ligas, la Champions o la Libertadores, con un <b>máximo de ${MAX_PER_CLUB} por club</b>. No hay capitán.</li>
+        <li><b>Fecha</b>: va de martes 12:00 a martes 12:00 (hora argentina). Así entran la Champions y la Libertadores de entre semana, el fin de semana y los partidos del lunes.</li>
+        <li>Cada fecha la juega <b>el último equipo que guardaste antes de que empiece</b>. Podés cambiarlo todas las veces que quieras, pero lo que guardes con la fecha ya empezada juega desde la siguiente.</li>
+        <li>Si un jugador juega dos partidos en la fecha (por ejemplo copa y liga), <b>suman los dos</b>.</li>
+        <li>Puntos por partido (los del Fantasy oficial de la Premier League):
+          <div class="tbl-wrap" style="margin:8px 0"><table class="tbl" style="max-width:620px"><thead><tr><th>Acción</th><th class="num">ARQ</th><th class="num">DEF</th><th class="num">VOL</th><th class="num">DEL</th></tr></thead><tbody>
+            <tr><td>Jugó menos de 60 minutos</td><td class="num" colspan="4">${sg(PTS.minLt60)}</td></tr>
+            <tr><td>Jugó 60 minutos o más</td><td class="num" colspan="4">${sg(PTS.min60)}</td></tr>
+            <tr><td>Gol</td>${["G", "D", "M", "F"].map((p) => `<td class="num">${sg(PTS.goal[p])}</td>`).join("")}</tr>
+            <tr><td>Asistencia</td><td class="num" colspan="4">${sg(PTS.assist)}</td></tr>
+            <tr><td>Valla invicta (con 60 minutos o más)</td>${["G", "D", "M", "F"].map((p) => `<td class="num">${PTS.cleanSheet[p] ? sg(PTS.cleanSheet[p]) : "–"}</td>`).join("")}</tr>
+            <tr><td>Cada 3 atajadas</td><td class="num">${sg(PTS.per3Saves)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+            <tr><td>Penal atajado</td><td class="num">${sg(PTS.penSaved)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+            <tr><td>Penal errado</td><td class="num" colspan="4">${sg(PTS.penMissed)}</td></tr>
+            <tr><td>Cada 2 goles recibidos</td><td class="num">${sg(PTS.per2Conceded.G)}</td><td class="num">${sg(PTS.per2Conceded.D)}</td><td class="num">–</td><td class="num">–</td></tr>
+            <tr><td>Amarilla</td><td class="num" colspan="4">${sg(PTS.yellow)}</td></tr>
+            <tr><td>Roja (incluye la amarilla previa)</td><td class="num" colspan="4">${sg(PTS.red)}</td></tr>
+            <tr><td>Gol en contra</td><td class="num" colspan="4">${sg(PTS.ownGoal)}</td></tr>
+          </tbody></table></div></li>
+        <li>La valla invicta y los goles recibidos cuentan <b>mientras el jugador estuvo en la cancha</b>: si salió antes de que le hicieran un gol, conserva la valla invicta (si jugó 60 minutos o más).</li>
+        <li>No hay puntos de bonus ni por quites o despejes (en el Fantasy de la Premier sí): ESPN no publica esos datos. Tampoco cuenta la definición por penales.</li>
+        <li>Los puntos aparecen unas horas después de cada partido, cuando el robot lee las estadísticas. Partido suspendido: no suma.</li>
+      </ul>
+    </section>
+
     <section><h2>Ranking y juego limpio</h2>
       <ul>
         <li><b>El ranking es por grupos privados.</b> Alguien crea un grupo y comparte el código; solo compiten entre sí los que lo ponen.
           Podés estar en varios grupos (por ejemplo, amigos y trabajo) y salir cuando quieras. Nadie de afuera ve tus jugadas.</li>
-        <li>En cada grupo: inversiones por valor de cartera y apuestas por saldo total (disponible + en juego).</li>
+        <li>En cada grupo: inversiones por valor de cartera, apuestas por saldo total (disponible + en juego) y fantasy por puntos de la temporada.</li>
+        <li>En el fantasy podés ver el equipo de tus amigos, pero solo el de la fecha que ya empezó: el que preparan para la próxima no se ve.</li>
         <li>La hora de cada orden y apuesta la pone el servidor, no tu celular o tu compu. Nada se puede borrar ni modificar después.</li>
         <li>Cuotas y resultados se congelan la primera vez que se ven. Las carteras y saldos de todos se recalculan siempre con las mismas reglas.</li>
       </ul>
     </section>
 
     <section><h2>De dónde salen los datos</h2>
-      <p>Precios de cierre: Yahoo Finance. Partidos, resultados, tablas y cuotas: ESPN (cuotas de DraftKings). Un robot los descarga todos los días a la noche.
+      <p>Precios de cierre: Yahoo Finance. Partidos, resultados, tablas, planteles, estadísticas de jugadores y cuotas: ESPN (cuotas de DraftKings). Un robot los descarga varias veces por día.
       Puede haber demoras o errores de las fuentes. Esto es un juego: no es asesoramiento financiero ni una casa de apuestas.</p>
     </section>
   </div>`;
