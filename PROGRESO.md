@@ -65,7 +65,7 @@
 
 ## 08/12/2026: Champions League + Copa Libertadores en Apuestas
 - Agregadas al robot y a la UI (commit local). La Libertadores 2027 aparece sola cuando ESPN publique el calendario (feb).
-- Pendiente: push + correr el robot a mano para que entren las cuotas de la Champions del 09/12 (se apuesta hasta las 23:59 del 08/12).
+- Publicado el 08/12 13:30 ARG y robot corrido a mano: 18 partidos de Champions con cuota, 4.725 jugadores en el fantasy.
 
 ## 08/12/2026: apuestas hasta el inicio del partido
 - Pedido del usuario: apostar a partidos del día mientras no arrancaron.
@@ -73,7 +73,7 @@
   (`timeValid: false` → `tv: 0` en football.json) → hasta las 23:59 del día anterior.
 - El motor revalida con el horario vigente: si se adelanta un partido, se rechazan las apuestas posteriores.
 
-## Fantasy (HECHO 08/12, commits locales; falta push + SQL del usuario)
+## Fantasy (HECHO y PUBLICADO 08/12; falta que el usuario corra el SQL)
 Decisiones del usuario (08/12): SIN capitán; tope de 2 jugadores por club; sin presupuesto; 1 ARQ + 4 DEF + 4 VOL + 2 DEL.
 Puntos = tabla oficial del Fantasy Premier League (verificada en premierleague.com/en/news/2174909), menos lo que ESPN no da:
   minutos <60: 1 / 60+: 2 · gol ARQ 10, DEF 6, VOL 5, DEL 4 · asistencia 3 · valla invicta (60+ min) ARQ/DEF 4, VOL 1 ·
@@ -102,5 +102,7 @@ Para el usuario: volver a correr `supabase/schema.sql` entero en Supabase (ampl�
 - Hace falta un SQL chico en Supabase (ampliar los `check` de `game` y `kind` en `actions`).
 
 ## Próximo paso
+- Usuario: volver a correr `supabase/schema.sql` entero en Supabase (sin eso no se pueden guardar equipos online).
+- Ver el 15/12 que la fecha 1 del fantasy arranque y se llenen las estadísticas (data/fantasy/2026-12-15.json).
 Que el usuario pruebe el modo online. Ideas a futuro: logros/medallas, más mercados (ambos marcan),
 historial de ranking semanal.
