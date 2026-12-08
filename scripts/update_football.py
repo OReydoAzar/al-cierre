@@ -150,6 +150,11 @@ def update_events(store, teams, league_id, raw_events, now):
         seen += 1
         if rec.get("res"):
             continue  # liquidado: congelado
+        # Horario provisorio (ESPN todavía no lo confirmó): se apuesta solo hasta el día anterior
+        if comp.get("timeValid") is False:
+            rec["tv"] = 0
+        else:
+            rec.pop("tv", None)
         rec.update({
             "k": ev.get("date"),
             "h": str(home["team"]["id"]),

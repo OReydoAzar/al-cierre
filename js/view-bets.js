@@ -2,7 +2,7 @@
 // mis apuestas, tablas de posiciones y resultados.
 
 import { CONFIG } from "./config.js";
-import { isOpen, kickoffMs, legOdds, teamForm } from "./engine-bets.js";
+import { isOpen as isOpenAt, kickoffMs, legOdds, teamForm, timeTbd } from "./engine-bets.js";
 import { lineChart } from "./charts.js";
 import { errorEs } from "./store.js";
 import { EPS, artDateKey, cls, esc, fmtDate, fmtDateTime, fmtDayLong, fmtMoney, fmtNum, fmtOdds, fmtPct, fmtTime, toast } from "./util.js";
@@ -32,6 +32,13 @@ let tablaPrev = false;
 let resaltar = null; // equipos a sombrear en la tabla (se borra al salir de Tablas)
 let resLg = "all";
 let charts = [];
+
+// En pantalla se cierra 1 minuto antes del inicio: la hora que vale es la del servidor
+// y así una apuesta de último segundo no queda rechazada por la demora de la red.
+const UI_MARGIN_MS = 60000;
+const isOpen = (ev, now = Date.now()) => isOpenAt(ev, now + UI_MARGIN_MS);
+const koTxt = (ev) => (timeTbd(ev) ? "A conf." : fmtTime(kickoffMs(ev)));
+const KO_TBD_TITLE = "Horario a confirmar: se puede apostar hasta las 23:59 del día anterior";
 
 export function destroy() {
   charts.forEach((c) => c.destroy());
@@ -138,12 +145,13 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
     const ln = ev.odds.line != null ? lineTxt(ev.odds.line) : null;
     right = `<div class="m-right"><div class="m-odds"><div class="grp">${oddsBtn(ev, "1x2", "H", "1", open)}${oddsBtn(ev, "1x2", "D", "X", open)}${oddsBtn(ev, "1x2", "A", "2", open)}</div>
       ${ln ? `<span class="sep"></span><div class="grp">${oddsBtn(ev, "ou", "O", `Más ${ln}`, open, true)}${oddsBtn(ev, "ou", "U", `Menos ${ln}`, open, true)}</div>` : ""}</div>
-      ${open ? "" : `<div class="m-closed" style="margin-top:6px">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""} ${esc(ev.sd || "")}` : "Apuestas cerradas: se juega hoy"}</div>`}</div>`;
+      ${open ? "" : `<div class="m-closed" style="margin-top:6px">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""} ${esc(ev.sd || "")}`
+        : timeTbd(ev) ? "Horario a confirmar: las apuestas cerraron a las 23:59 de ayer" : "Apuestas cerradas: está por empezar"}</div>`}</div>`;
   } else {
     right = `<div class="m-closed">${started ? `En juego${ev.hs != null ? ` · ${ev.hs}-${ev.as}` : ""}` : "Las cuotas aparecen unos días antes del partido"}</div>`;
   }
   return `<div class="match">
-    <div class="m-time"><div class="t">${fmtTime(ko)}</div><a class="lg lg-link" href="#/apuestas/tablas" data-vlg="${esc(ev.lg)}" data-vh="${esc(ev.h)}" data-va="${esc(ev.a)}" title="Ver la tabla de la liga con estos equipos resaltados">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</a>
+    <div class="m-time"><div class="t"${timeTbd(ev) ? ` title="${KO_TBD_TITLE}"` : ""}>${koTxt(ev)}</div><a class="lg lg-link" href="#/apuestas/tablas" data-vlg="${esc(ev.lg)}" data-vh="${esc(ev.h)}" data-va="${esc(ev.a)}" title="Ver la tabla de la liga con estos equipos resaltados">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</a>
       ${mine.has(ev.id) ? `<div style="margin-top:4px"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
     <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h), lg: ev.lg })}${teamHtml(S, ev.a, { form: form.get(ev.a), lg: ev.lg })}</div>
     ${right}
@@ -204,7 +212,7 @@ function slipHtml(ctx) {
   const items = slip.map((x, i) => {
     const ev = S.events.get(x.e);
     return `<div class="slip-item"><div style="min-width:0"><div class="pk">${esc(pickText(S, ev, x.m, x.s))}</div>
-      <div class="mt">${esc(matchTitle(S, ev))} · ${esc(fmtDateTime(kickoffMs(ev)))}</div></div>
+      <div class="mt">${esc(matchTitle(S, ev))} · ${esc(timeTbd(ev) ? `${fmtDate(kickoffMs(ev))} (horario a confirmar)` : fmtDateTime(kickoffMs(ev)))}</div></div>
       <span class="od">${fmtOdds(odds[i])}</span><button class="x" data-rm="${i}" aria-label="Quitar">×</button></div>`;
   }).join("");
   const can = ctx.canPlay();
@@ -222,7 +230,7 @@ function slipHtml(ctx) {
         <div class="row"><span>${m === "combinada" ? "Cobrás si acertás todo" : "Cobro máximo posible"}</span><span id="slip-ret" class="up">${fmtMoney(ret)}</span></div>
       </div>
       ${can ? `<button class="btn primary block" id="slip-go">Apostar</button>` : `<button class="btn primary block" data-act="login">Ingresá para apostar</button>`}
-      <div class="tk-note">Cuotas de apertura congeladas. Se puede apostar hasta las 23:59 del día anterior a cada partido.</div>
+      <div class="tk-note">Cuotas de apertura congeladas. Se puede apostar hasta que empieza cada partido (si el horario está a confirmar, hasta las 23:59 del día anterior).</div>
     </div>`;
 }
 

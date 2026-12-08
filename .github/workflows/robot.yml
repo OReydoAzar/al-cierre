@@ -7,6 +7,7 @@ on:
     - cron: "41 3 * * *"   # 00:41 ARG: cierres de Wall Street y cripto, partidos de la noche
     - cron: "23 9 * * *"   # 06:23 ARG: respaldo por si la anterior no corrió
     - cron: "17 15 * * *"  # 12:17 ARG: cuotas nuevas y resultados del mediodía europeo
+    - cron: "47 21 * * *"  # 18:47 ARG: resultados de la tarde y horarios confirmados de la noche
   workflow_dispatch:       # botón "Run workflow" para correrlo a mano
   push:
     branches: [main]       # cada cambio de código se publica

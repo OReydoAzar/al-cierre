@@ -9,7 +9,7 @@
 - Activos: S&P 500, Nasdaq 100, NVIDIA, Apple, Microsoft, Alphabet, Amazon, Tesla,
   MercadoLibre, Oro, Petróleo, Bitcoin, Ethereum + efectivo USD.
 - Acepta todas las sugerencias: órdenes al **próximo cierre**, cripto cierra 00:00 UTC,
-  cuotas de apertura congeladas, apuestas cierran el día anterior al partido,
+  cuotas de apertura congeladas, apuestas cierran el día anterior al partido (cambiado el 08/12: ahora hasta el inicio),
   medir vs S&P 500 (inversiones) y ROI (apuestas).
 - Pidió: velas diarias en acciones; tablas de posiciones por liga en apuestas;
   y "cualquier otra cosa que le guste a los jugadores".
@@ -39,7 +39,7 @@
 
 ## Arquitectura
 - Sitio estático (HTML + JS sin build) en GitHub Pages. Librerías en `vendor/` (Lightweight Charts 4.2.3, supabase-js 2).
-- Robot `.github/workflows/robot.yml` (00:41, 06:23 respaldo y 12:17 ARG) corre `scripts/*.py` (solo stdlib) → commit de `data/*.json` → deploy Pages.
+- Robot `.github/workflows/robot.yml` (00:41, 06:23 respaldo, 12:17 y 18:47 ARG) corre `scripts/*.py` (solo stdlib) → commit de `data/*.json` → deploy Pages.
 - Jugadores: Supabase con tabla append-only `actions` (hora del servidor por trigger). `supabase/schema.sql`.
   Si `js/config.js` no tiene claves → modo local (localStorage), sin ranking.
 - Motores deterministas `js/engine-stocks.js` y `js/engine-bets.js`: recalculan todo desde las acciones + datos.
@@ -66,6 +66,12 @@
 ## 08/12/2026: Champions League + Copa Libertadores en Apuestas
 - Agregadas al robot y a la UI (commit local). La Libertadores 2027 aparece sola cuando ESPN publique el calendario (feb).
 - Pendiente: push + correr el robot a mano para que entren las cuotas de la Champions del 09/12 (se apuesta hasta las 23:59 del 08/12).
+
+## 08/12/2026: apuestas hasta el inicio del partido
+- Pedido del usuario: apostar a partidos del día mientras no arrancaron.
+- Horario confirmado → hasta el kickoff (la página cierra 1 min antes). Horario provisorio de ESPN
+  (`timeValid: false` → `tv: 0` en football.json) → hasta las 23:59 del día anterior.
+- El motor revalida con el horario vigente: si se adelanta un partido, se rechazan las apuestas posteriores.
 
 ## Propuesta: tercer sector "Fantasy" (esperando el OK del usuario)
 - Factible a $0: ESPN da planteles con posición (G/D/M/F) y estadísticas por jugador y partido

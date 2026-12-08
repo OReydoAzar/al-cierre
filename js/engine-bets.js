@@ -3,7 +3,10 @@
 //
 // Reglas:
 // - La cuota es SIEMPRE la de apertura congelada por el robot (no la manda el jugador).
-// - Se puede apostar hasta las 23:59 (hora argentina) del día anterior al partido.
+// - Se puede apostar hasta que empieza el partido. Si el horario todavía es provisorio
+//   (ESPN no lo confirmó, ev.tv === 0), solo hasta las 23:59 (hora argentina) del día anterior.
+//   Todo se revalida con el horario vigente: si un partido se adelanta, las apuestas hechas
+//   después del nuevo horario quedan rechazadas y se devuelve la plata.
 // - Mercados: 1X2 (a los 90 minutos) y Más/Menos goles.
 // - Combinada: se multiplican las cuotas; si una selección pierde, pierde todo.
 //   Selección anulada = cuota 1. Todas anuladas = se devuelve lo apostado.
@@ -22,9 +25,16 @@ export function kickoffMs(ev) {
   return Date.parse(ev.k);
 }
 
-/** Momento (ms) hasta el cual se puede apostar: medianoche argentina del día del partido. */
+/** true si ESPN todavía no confirmó el horario del partido. */
+export function timeTbd(ev) {
+  return ev?.tv === 0;
+}
+
+/** Momento (ms) hasta el cual se puede apostar: el inicio del partido
+ * (o la medianoche argentina de ese día si el horario es provisorio). */
 export function cutoffMs(ev) {
-  return artMidnight(kickoffMs(ev));
+  const ko = kickoffMs(ev);
+  return timeTbd(ev) ? artMidnight(ko) : ko;
 }
 
 export function isOpen(ev, nowMs = Date.now()) {

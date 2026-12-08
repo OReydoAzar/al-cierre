@@ -220,13 +220,13 @@ function mkEvents() {
 }
 const bet = (id, at, legs, stake) => ({ id, created_at: iso(at), kind: "bet", payload: { legs, stake } });
 
-test("horario límite: 23:59 hora argentina del día anterior", () => {
+test("horario límite: hasta que empieza el partido", () => {
   const E = mkEvents();
-  // Partido 6/12 17:00 ART -> se puede hasta el 6/12 00:00 ART = 03:00 UTC
-  assert.equal(cutoffMs(E.get("1")), Date.parse("2026-12-06T03:00Z"));
+  // Partido 6/12 17:00 ART (20:00 UTC): se puede apostar hasta las 20:00 UTC
+  assert.equal(cutoffMs(E.get("1")), Date.parse("2026-12-06T20:00Z"));
   const r = replayBets([
-    bet(1, "2026-12-06T02:59Z", [{ e: "1", m: "1x2", s: "H" }], 100),
-    bet(2, "2026-12-06T03:00Z", [{ e: "1", m: "1x2", s: "H" }], 100),
+    bet(1, "2026-12-06T19:59Z", [{ e: "1", m: "1x2", s: "H" }], 100),
+    bet(2, "2026-12-06T20:00Z", [{ e: "1", m: "1x2", s: "H" }], 100),
   ], E, 1000);
   assert.equal(r.bets[0].status, "ganada");
   assert.equal(r.bets[0].payout, 200);
@@ -271,4 +271,28 @@ test("no se permiten dos selecciones del mismo partido", () => {
   const E = mkEvents();
   const r = replayBets([bet(1, "2026-12-05T12:00Z", [{ e: "1", m: "1x2", s: "H" }, { e: "1", m: "ou", s: "O" }], 10)], E, 1000);
   assert.equal(r.bets[0].status, "rechazada");
+});
+
+test("horario provisorio: solo hasta las 23:59 del día anterior", () => {
+  const E = mkEvents();
+  const ev = { ...E.get("1"), tv: 0 };
+  E.set("1", ev);
+  // 6/12 17:00 ART a confirmar -> hasta el 6/12 00:00 ART = 03:00 UTC
+  assert.equal(cutoffMs(ev), Date.parse("2026-12-06T03:00Z"));
+  const r = replayBets([
+    bet(1, "2026-12-06T02:59Z", [{ e: "1", m: "1x2", s: "H" }], 100),
+    bet(2, "2026-12-06T10:00Z", [{ e: "1", m: "1x2", s: "H" }], 100),
+  ], E, 1000);
+  assert.equal(r.bets[0].status, "ganada");
+  assert.equal(r.bets[1].status, "rechazada");
+});
+
+test("si el partido se adelanta, la apuesta hecha después del nuevo horario se rechaza", () => {
+  const E = mkEvents();
+  const b = [bet(1, "2026-12-06T19:00Z", [{ e: "1", m: "1x2", s: "H" }], 100)];
+  assert.equal(replayBets(b, E, 1000).bets[0].status, "ganada");
+  E.set("1", { ...E.get("1"), k: "2026-12-06T18:00Z" });
+  const r = replayBets(b, E, 1000);
+  assert.equal(r.bets[0].status, "rechazada");
+  assert.equal(r.balance, 1000);
 });

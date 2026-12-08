@@ -44,7 +44,9 @@ export function render(root, ctx) {
         <li>Partidos de Argentina (Liga Profesional), Inglaterra (Premier League), España (LaLiga), Italia (Serie A), Alemania (Bundesliga) y Francia (Ligue 1), más la <b>Champions League</b> y la <b>Copa Libertadores</b>.</li>
         <li>En los mata-mata de las copas el 1X2 también es a los 90 minutos: si el partido de vuelta va a alargue o penales, cuenta como empate (no importa quién pase de ronda).</li>
         <li><b>Cuotas de apertura</b>: el juego guarda la primera cuota publicada de cada partido (DraftKings) y la deja <b>congelada</b>. Aunque después el mercado cambie, se paga esa.</li>
-        <li><b>Se puede apostar hasta las 23:59 (hora argentina) del día anterior</b> al partido. Así nadie aprovecha una lesión o una formación anunciada a último momento.</li>
+        <li><b>Se puede apostar hasta que empieza el partido</b>, también a los partidos del mismo día. La hora que vale es la del servidor, no la de tu celular.</li>
+        <li>Si el horario todavía está <b>a confirmar</b> (pasa cuando la liga no lo definió), se puede apostar solo hasta las 23:59 (hora argentina) del día anterior.</li>
+        <li>Si un partido se adelanta, las apuestas hechas después del nuevo horario se anulan y se devuelve lo apostado.</li>
         <li>Mercados:
           <ul>
             <li><b>1X2</b>: gana el local (1), empate (X) o gana el visitante (2). Se define a los 90 minutos más el descuento: si el partido fue a alargue o penales, cuenta como empate.</li>
