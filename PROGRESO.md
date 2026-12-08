@@ -60,8 +60,9 @@
 2. [HECHO] Pages activo: https://oreydoazar.github.io/al-cierre/ (robot probado OK en GitHub). Hacer `git pull` antes de tocar nada: el robot commitea datos.
    - Resuelto: oro/petróleo se publican recién a las 18:00 NY.
    - El usuario NO quiere código de invitación para registrarse (sí códigos de grupo para el ranking, ver arriba).
-3. Crear proyecto Supabase, correr `supabase/schema.sql`, desactivar "Confirm email", pegar URL + anon key en `js/config.js`.
+3. [HECHO] Supabase conectado (08/12): esquema corrido, "Confirm email" desactivado, URL + publishable key en `js/config.js`.
+   - Falta que el usuario pruebe registro y grupo en la página, y confirme el *Site URL* en Supabase.
 
 ## Próximo paso
-Esperar al usuario para los 3 pasos de arriba. Ideas a futuro: logros/medallas, más mercados (ambos marcan),
+Que el usuario pruebe el modo online. Ideas a futuro: logros/medallas, más mercados (ambos marcan),
 historial de ranking semanal.
