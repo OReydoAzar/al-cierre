@@ -63,6 +63,18 @@
 3. [HECHO] Supabase conectado (08/12): esquema corrido, "Confirm email" desactivado, URL + publishable key en `js/config.js`.
    - Falta que el usuario pruebe registro y grupo en la página, y confirme el *Site URL* en Supabase.
 
+## 08/12/2026: Champions League + Copa Libertadores en Apuestas
+- Agregadas al robot y a la UI (commit local). La Libertadores 2027 aparece sola cuando ESPN publique el calendario (feb).
+- Pendiente: push + correr el robot a mano para que entren las cuotas de la Champions del 09/12 (se apuesta hasta las 23:59 del 08/12).
+
+## Propuesta: tercer sector "Fantasy" (esperando el OK del usuario)
+- Factible a $0: ESPN da planteles con posición (G/D/M/F) y estadísticas por jugador y partido
+  (`summary?event=ID` → rosters: titular/entró, goles, asistencias, atajadas, goles recibidos, amarillas, rojas, goles en contra, remates; cambios con minuto en keyEvents).
+- ESPN NO da calificaciones (notas tipo SofaScore) → puntaje propio por estadísticas, estilo Fantasy de la Premier.
+- Pedido del usuario: sin presupuesto, cualquier jugador, 1 ARQ + 4 DEF + 4 VOL + 2 DEL, ranking entre amigos, puntos por fecha.
+- Propuesta: fecha = semana de martes a martes (12:00 ARG); equipo congelado durante la fecha; capitán x2; pool = las 8 competiciones.
+- Hace falta un SQL chico en Supabase (ampliar los `check` de `game` y `kind` en `actions`).
+
 ## Próximo paso
 Que el usuario pruebe el modo online. Ideas a futuro: logros/medallas, más mercados (ambos marcan),
 historial de ranking semanal.
