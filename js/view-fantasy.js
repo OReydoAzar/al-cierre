@@ -346,6 +346,9 @@ function putPlayer(ctx, pid, { quiet = false } = {}) {
 function wireEquipo(root, ctx) {
   const { S } = ctx;
   const isNarrow = () => matchMedia("(max-width: 1000px)").matches;
+  root.querySelectorAll("div[data-slot]").forEach((el) => el.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); el.click(); }
+  }));
   root.querySelectorAll("[data-slot]").forEach((el) => el.addEventListener("click", (e) => {
     if (e.target.closest("[data-rm]")) return;
     const i = Number(el.dataset.slot);

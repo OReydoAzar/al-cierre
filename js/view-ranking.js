@@ -203,7 +203,7 @@ function fantasyHtml(ctx, data) {
   if (lastF) {
     const best = Math.max(...data.rowsF.map((r) => (r.last?.id === lastF.id ? r.last.pts : -Infinity)));
     const ws = data.rowsF.filter((r) => r.last?.id === lastF.id && r.last.pts === best && best > 0);
-    if (ws.length) winner = `Fecha ${lastF.num}: ganó <b>${ws.map((r) => esc(r.nick)).join(" y ")}</b> con ${best} pts`;
+    winner = ws.length ? `Fecha ${lastF.num}: ganó <b>${ws.map((r) => esc(r.nick)).join(" y ")}</b> con ${best} pts` : `Fecha ${lastF.num}: nadie sumó puntos`;
   }
   const rows = data.rowsF.map((r, i) => `<tr class="clickable ${r.id === me ? "me" : ""}" data-fx="${esc(r.id)}" title="Ver su equipo de la fecha en curso">${pos(i)}
       <td><b>${esc(r.nick)}</b>${r.id === me ? ' <span class="chip wait">vos</span>' : ""}${!r.active ? ' <span class="faint" style="font-size:12px">· sin equipo todavía</span>' : ""}</td>
