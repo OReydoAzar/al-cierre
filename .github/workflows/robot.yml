@@ -36,6 +36,9 @@ jobs:
       - name: Partidos, cuotas, resultados y tablas
         run: python scripts/update_football.py
         continue-on-error: true
+      - name: Fantasy (planteles y estadísticas de jugadores)
+        run: python scripts/update_fantasy.py
+        continue-on-error: true
       - name: Mantener despierto Supabase
         run: python scripts/ping_supabase.py
         continue-on-error: true
