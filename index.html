@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Al Cierre · Inversiones, apuestas y fantasy entre amigos</title>
   <meta name="description" content="Juego entre amigos: invertí con precios reales de cierre apostá a fútbol con cuotas de apertura y armá tu equipo de fantasy. Sin dinero real.">
   <meta name="theme-color" content="#0a0e14">
@@ -32,19 +32,19 @@
       </svg>
       <span>Al Cierre<small>inversiones, apuestas y fantasy entre amigos</small></span>
     </a>
-    <nav class="tabs" id="tabs">
-      <a href="#/inversiones" data-tab="inversiones">Inversiones</a>
-      <a href="#/apuestas" data-tab="apuestas">Apuestas</a>
-      <a href="#/fantasy" data-tab="fantasy">Fantasy</a>
-      <a href="#/ranking" data-tab="ranking">Ranking</a>
-      <a href="#/reglas" data-tab="reglas">Cómo se juega</a>
+    <nav class="tabs" id="tabs" aria-label="Secciones">
+      <a href="#/inversiones" data-tab="inversiones"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 2v18M19 7v14"/><rect x="3" y="8" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="9" rx="1"/><rect x="17" y="10" width="4" height="7" rx="1"/></svg>Inversiones</a>
+      <a href="#/apuestas" data-tab="apuestas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.6L14.4 21 12 19.4 9.6 21l-2.3-1.6L5 21z"/><path d="M9 8h6M9 12h6"/></svg>Apuestas</a>
+      <a href="#/fantasy" data-tab="fantasy"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3 3 6l2 5 2.500-1v11h9V10l2.500 1 2-5-5.500-3a3.500 3.500 0 0 1-7 0z"/></svg>Fantasy</a>
+      <a href="#/ranking" data-tab="ranking"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-7h6v7M9 21V8h6v13M15 21v-10h6v10M2 21h20"/></svg>Ranking</a>
+      <a href="#/reglas" data-tab="reglas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 4.800 7 4.500 3 5v14c4-.5 7-.2 9 1.500 2-1.700 5-2 9-1.500V5c-4-.5-7-.2-9 1.500zM12 6.500v14"/></svg>Cómo se juega</a>
     </nav>
-    <button class="btn sm ghost" id="theme-btn" type="button"></button>
+    <button class="btn sm ghost theme-btn" id="theme-btn" type="button"></button>
     <div class="userbox" id="userbox"></div>
   </header>
   <div id="banner"></div>
   <main id="view">
-    <div class="loading"><div class="spinner"></div>Cargando cotizaciones y partidos…</div>
+    <div class="loading" role="status"><div class="candles" aria-hidden="true"><i></i><i></i><i></i></div>Cargando cotizaciones y partidos…</div>
   </main>
   <footer>
     Juego sin dinero real. Precios de cierre: Yahoo Finance · Fútbol, tablas, estadísticas de jugadores y cuotas de apertura: ESPN / DraftKings ·

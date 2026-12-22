@@ -9,12 +9,15 @@ import { fechaData, loadFantasy } from "./view-fantasy.js";
 import { logoUrl } from "./view-bets.js";
 import { errorEs } from "./store.js";
 import { cls, esc, fmtDate, fmtMoney, fmtOdds, fmtPct, toast } from "./util.js";
+import { empty, loading } from "./ui.js";
 
 const LS_GROUP = "alcierre.group";
 const TTL = 120000;
 
 let groupsCache = null; // { user, at, list }
 const rankCache = new Map(); // id de grupo -> { at, rowsS, rowsB }
+let board = "inversiones"; // qué tabla se está mirando
+const BOARDS = [["inversiones", "Inversiones"], ["apuestas", "Apuestas"], ["fantasy", "Fantasy"]];
 
 export function destroy() {}
 
@@ -80,10 +83,19 @@ async function loadRanking(ctx, g) {
   return { at: Date.now(), rowsS, rowsB, rowsF, F };
 }
 
-const MEDAL = ["🥇", "🥈", "🥉"];
-
 function pos(i) {
-  return `<td class="rank-pos">${i < 3 ? `<span class="medal">${MEDAL[i]}</span>` : i + 1}</td>`;
+  return `<td class="rank-pos"><span class="pos-n ${i < 3 ? `m${i + 1}` : ""}">${i + 1}</span></td>`;
+}
+
+/** Los tres primeros en el podio. Si el grupo tiene menos, los escalones quedan libres. */
+function podiumHtml(rows, value, detail) {
+  const steps = [0, 1, 2].map((i) => {
+    const r = rows[i];
+    if (!r) return `<li class="p${i + 1} free"><div class="who">Libre</div><div class="sub">invitá a alguien</div><div class="step">${i + 1}</div></li>`;
+    return `<li class="p${i + 1}"><div class="who">${esc(r.nick)}</div><div class="val">${value(r)}</div>
+      <div class="sub">${r.active ? detail(r) : '<span class="faint">sin jugar</span>'}</div><div class="step">${i + 1}</div></li>`;
+  }).join("");
+  return `<ol class="podium">${steps}</ol><div class="podium-floor"></div>`;
 }
 
 function inviteText(g) {
@@ -166,36 +178,58 @@ function drawNoGroups(root, ctx, prefill) {
 // ------------------------------------------------------------------ Ranking del grupo
 
 function tablesHtml(ctx, data) {
+  const tabs = `<div class="seg rk-switch" role="group" aria-label="Juego">${BOARDS.map(([k, l]) =>
+    `<button type="button" data-board="${k}" class="${board === k ? "active" : ""}" aria-pressed="${board === k}">${l}</button>`).join("")}</div>`;
+  const body = board === "apuestas" ? betsBoard(ctx, data) : board === "fantasy" ? fantasyHtml(ctx, data) : stocksBoard(ctx, data);
+  return `<div class="rk-board">${tabs}${body}</div>`;
+}
+
+function nickHtml(ctx, r, idle, sub = "") {
   const me = ctx.S.store.user?.id;
-  const nick = (r) => `<b>${esc(r.nick)}</b>${r.id === me ? ' <span class="chip wait">vos</span>' : ""}${!r.active ? ' <span class="faint" style="font-size:12px">· sin jugar todavía</span>' : ""}`;
-  const stocks = data.rowsS.map((r, i) => `<tr class="${r.id === me ? "me" : ""}">${pos(i)}<td>${nick(r)}</td>
-      <td class="num"><b>${fmtMoney(r.value)}</b></td><td class="num ${cls(r.ret)}">${fmtPct(r.ret)}</td>
-      <td class="num ${r.vs == null ? "flat" : cls(r.vs)}">${r.vs == null ? "–" : fmtPct(r.vs) + " pts"}</td>
-      <td class="num">${r.trades}</td><td class="muted">${esc(r.top || "–")}</td></tr>`).join("");
-  const bets = data.rowsB.map((r, i) => `<tr class="${r.id === me ? "me" : ""}">${pos(i)}<td>${nick(r)}</td>
-      <td class="num"><b>${fmtMoney(r.equity)}</b></td><td class="num ${cls(r.profit)}">${fmtMoney(r.profit, { sign: true })}</td>
-      <td class="num ${r.roi == null ? "flat" : cls(r.roi)}">${fmtPct(r.roi)}</td>
-      <td class="num">${r.hit == null ? "–" : fmtPct(r.hit, { sign: false, decimals: 0 })}</td>
-      <td class="num">${r.count}</td><td class="num">${r.best ? `${fmtOdds(r.best.odds)}` : "–"}</td></tr>`).join("");
-  return `<div class="grid-2 even">
-      <div class="panel"><div class="panel-h"><h3>Inversiones</h3><span class="sp"></span><span class="faint" style="font-size:12px">por valor de cartera</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Cartera</th><th class="num">Rend.</th>
-          <th class="num">vs S&amp;P</th><th class="num">Oper.</th><th>Mayor posición</th></tr></thead><tbody>${stocks}</tbody></table></div></div>
-      <div class="panel"><div class="panel-h"><h3>Apuestas</h3><span class="sp"></span><span class="faint" style="font-size:12px">por saldo total (disponible + en juego)</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Saldo</th><th class="num">Ganancia</th>
-          <th class="num">ROI</th><th class="num">Aciertos</th><th class="num">Apuestas</th><th class="num">Mejor cuota</th></tr></thead><tbody>${bets}</tbody></table></div></div>
-    </div>
-    ${fantasyHtml(ctx, data)}
-    <p class="faint" style="font-size:12px;margin-top:12px">«vs S&amp;P» es la diferencia entre tu rendimiento y el del S&amp;P 500 desde tu primera operación:
-      si es positiva, le estás ganando a comprar el índice y olvidarte. ROI = ganancia / total apostado en apuestas resueltas.</p>`;
+  return `<b>${esc(r.nick)}</b>${r.id === me ? ' <span class="chip wait">vos</span>' : ""}${!r.active ? ` <span class="faint" style="font-size:12px">· ${idle}</span>` : ""}${
+    sub ? `<span class="row-sub">${sub}</span>` : ""}`;
+}
+
+function boardHtml(title, note, podium, head, rows, foot = "") {
+  return `<div class="panel"><div class="panel-h"><h3>${title}</h3><span class="sp"></span><span class="faint" style="font-size:12px">${note}</span></div>
+      ${podium}
+      <div class="tbl-wrap"><table class="tbl rk-tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>
+    ${foot ? `<p class="faint" style="font-size:12px;margin-top:12px">${foot}</p>` : ""}`;
+}
+
+function stocksBoard(ctx, data) {
+  const me = ctx.S.store.user?.id;
+  const rows = data.rowsS.map((r, i) => `<tr class="${r.id === me ? "me" : ""}">${pos(i)}<td>${nickHtml(ctx, r, "sin jugar todavía",
+      `vs S&amp;P ${r.vs == null ? "–" : fmtPct(r.vs) + " pts"} · ${r.trades} oper.${r.top ? ` · ${esc(r.top)}` : ""}`)}</td>
+      <td class="num"><b>${fmtMoney(r.value)}</b><span class="row-sub ${cls(r.ret)}">${fmtPct(r.ret)}</span></td><td class="num wide ${cls(r.ret)}">${fmtPct(r.ret)}</td>
+      <td class="num wide ${r.vs == null ? "flat" : cls(r.vs)}">${r.vs == null ? "–" : fmtPct(r.vs) + " pts"}</td>
+      <td class="num wide">${r.trades}</td><td class="muted wide">${esc(r.top || "–")}</td></tr>`).join("");
+  return boardHtml("Inversiones", "por valor de cartera",
+    podiumHtml(data.rowsS, (r) => fmtMoney(r.value, { decimals: 0 }), (r) => `<span class="${cls(r.ret)}">${fmtPct(r.ret)}</span>`),
+    `<th></th><th>Jugador</th><th class="num">Cartera</th><th class="num wide">Rend.</th><th class="num wide">vs S&amp;P</th><th class="num wide">Oper.</th><th class="wide">Mayor posición</th>`,
+    rows, "«vs S&amp;P» es la diferencia entre tu rendimiento y el del S&amp;P 500 desde tu primera operación: si es positiva, le estás ganando a comprar el índice y olvidarte.");
+}
+
+function betsBoard(ctx, data) {
+  const me = ctx.S.store.user?.id;
+  const hit = (r) => (r.hit == null ? "–" : fmtPct(r.hit, { sign: false, decimals: 0 }));
+  const rows = data.rowsB.map((r, i) => `<tr class="${r.id === me ? "me" : ""}">${pos(i)}<td>${nickHtml(ctx, r, "sin jugar todavía",
+      `ROI ${fmtPct(r.roi)} · aciertos ${hit(r)} · ${r.count} ap.${r.best ? ` · mejor ${fmtOdds(r.best.odds)}` : ""}`)}</td>
+      <td class="num"><b>${fmtMoney(r.equity)}</b><span class="row-sub ${cls(r.profit)}">${fmtMoney(r.profit, { sign: true })}</span></td><td class="num wide ${cls(r.profit)}">${fmtMoney(r.profit, { sign: true })}</td>
+      <td class="num wide ${r.roi == null ? "flat" : cls(r.roi)}">${fmtPct(r.roi)}</td>
+      <td class="num wide">${hit(r)}</td>
+      <td class="num wide">${r.count}</td><td class="num wide">${r.best ? `${fmtOdds(r.best.odds)}` : "–"}</td></tr>`).join("");
+  return boardHtml("Apuestas", "por saldo total (disponible + en juego)",
+    podiumHtml(data.rowsB, (r) => fmtMoney(r.equity, { decimals: 0 }), (r) => `<span class="${cls(r.profit)}">${fmtMoney(r.profit, { sign: true, decimals: 0 })}</span>`),
+    `<th></th><th>Jugador</th><th class="num">Saldo</th><th class="num wide">Ganancia</th><th class="num wide">ROI</th><th class="num wide">Aciertos</th><th class="num wide">Apuestas</th><th class="num wide">Mejor cuota</th>`,
+    rows, "ROI = ganancia / total apostado en apuestas resueltas.");
 }
 
 function fantasyHtml(ctx, data) {
   const me = ctx.S.store.user?.id;
   const F = data.F;
   if (!data.rowsF) {
-    return `<div class="panel" style="margin-top:16px"><div class="panel-h"><h3>Fantasy</h3></div>
-      <div class="empty">Todavía no hay datos del fantasy.</div></div>`;
+    return `<div class="panel"><div class="panel-h"><h3>Fantasy</h3></div>${empty("camiseta", "Todavía no hay datos del fantasy", "Aparecen cuando el robot lee los planteles. Probá con «Actualizar» más tarde.")}</div>`;
   }
   const closed = countingFechas(F).filter((f) => f.done);
   const lastF = closed[closed.length - 1];
@@ -205,15 +239,16 @@ function fantasyHtml(ctx, data) {
     const ws = data.rowsF.filter((r) => r.last?.id === lastF.id && r.last.pts === best && best > 0);
     winner = ws.length ? `Fecha ${lastF.num}: ganó <b>${ws.map((r) => esc(r.nick)).join(" y ")}</b> con ${best} pts` : `Fecha ${lastF.num}: nadie sumó puntos`;
   }
-  const rows = data.rowsF.map((r, i) => `<tr class="clickable ${r.id === me ? "me" : ""}" data-fx="${esc(r.id)}" title="Ver su equipo de la fecha en curso">${pos(i)}
-      <td><b>${esc(r.nick)}</b>${r.id === me ? ' <span class="chip wait">vos</span>' : ""}${!r.active ? ' <span class="faint" style="font-size:12px">· sin equipo todavía</span>' : ""}</td>
-      <td class="num"><b>${r.total}</b></td><td class="num">${r.last && lastF && r.last.id === lastF.id ? r.last.pts : "–"}</td>
-      <td class="num">${r.played}</td></tr>`).join("");
+  const lastPts = (r) => (r.last && lastF && r.last.id === lastF.id ? r.last.pts : "–");
+  const rows = data.rowsF.map((r, i) => `<tr class="clickable ${r.id === me ? "me" : ""}" data-fx="${esc(r.id)}" title="Ver su equipo de la fecha en curso" tabindex="0">${pos(i)}
+      <td>${nickHtml(ctx, r, "sin equipo todavía", `${lastF ? `fecha ${lastF.num}: ${lastPts(r)} · ` : ""}${r.played} fecha${r.played === 1 ? "" : "s"} · ver equipo`)}</td>
+      <td class="num"><b>${r.total}</b></td><td class="num wide">${lastPts(r)}</td>
+      <td class="num wide">${r.played}</td></tr>`).join("");
   const first = countingFechas(F)[0];
-  return `<div class="panel" style="margin-top:16px"><div class="panel-h"><h3>Fantasy</h3><span class="sp"></span>
-      <span class="faint" style="font-size:12px">${winner || (first ? `La fecha 1 arranca el ${esc(fmtDate(Date.parse(first.s)))} 12:00` : "por puntos de la temporada")}</span></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Jugador</th><th class="num">Puntos</th>
-      <th class="num">${lastF ? `Fecha ${lastF.num}` : "Última fecha"}</th><th class="num">Fechas jugadas</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return boardHtml("Fantasy", winner || (first ? `La fecha 1 arranca el ${esc(fmtDate(Date.parse(first.s)))} 12:00` : "por puntos de la temporada"),
+    podiumHtml(data.rowsF, (r) => `${r.total} pts`, (r) => (lastF ? `fecha ${lastF.num}: ${lastPts(r)}` : `${r.played} fecha${r.played === 1 ? "" : "s"}`)),
+    `<th></th><th>Jugador</th><th class="num">Puntos</th><th class="num wide">${lastF ? `Fecha ${lastF.num}` : "Última fecha"}</th><th class="num wide">Fechas jugadas</th>`,
+    rows, "Tocá un jugador para ver su equipo de la fecha en curso.");
 }
 
 /** Equipo de otro jugador: solo el de la fecha que ya empezó (el de la próxima no se muestra). */
@@ -257,7 +292,7 @@ function drawGroup(root, ctx, groups, g) {
         <button class="btn sm ghost" id="rk-leave">Salir del grupo</button>
       </div>
     </div></div>
-    <div id="rk-body"><div class="loading"><div class="spinner"></div>Calculando el ranking…</div></div>`;
+    <div id="rk-body">${loading("Calculando el ranking…")}</div>`;
 
   root.querySelector("#rk-groups")?.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-g]"); if (!b) return;
@@ -288,7 +323,15 @@ function drawGroup(root, ctx, groups, g) {
   const body = root.querySelector("#rk-body");
   const show = (data) => {
     body.innerHTML = tablesHtml(ctx, data);
-    body.querySelectorAll("[data-fx]").forEach((tr) => tr.addEventListener("click", () => showTeam(ctx, data, tr.dataset.fx)));
+    body.querySelectorAll("[data-board]").forEach((b) => b.addEventListener("click", () => {
+      board = b.dataset.board;
+      show(data);
+      body.querySelector(`[data-board="${board}"]`)?.focus();
+    }));
+    body.querySelectorAll("[data-fx]").forEach((tr) => {
+      tr.addEventListener("click", () => showTeam(ctx, data, tr.dataset.fx));
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter") tr.click(); });
+    });
   };
   const hit = rankCache.get(g.id);
   if (hit && Date.now() - hit.at < TTL) { show(hit); return; }
@@ -297,7 +340,9 @@ function drawGroup(root, ctx, groups, g) {
     if (location.hash.startsWith("#/ranking") && root.contains(body)) show(data);
   }).catch((e) => {
     console.error(e);
-    body.innerHTML = `<div class="banner error"><b>No se pudo cargar el ranking.</b> ${esc(errorEs(e))}</div>`;
+    body.innerHTML = `<div class="banner error" style="margin:0"><b>No se pudo cargar el ranking.</b> ${esc(errorEs(e))}<br>
+      <button class="btn primary" type="button">Reintentar</button></div>`;
+    body.querySelector("button").addEventListener("click", () => { invalidate(); ctx.rerender(); });
   });
 }
 
@@ -308,24 +353,23 @@ export function render(root, ctx, args = []) {
   const invite = args[0] === "unirse" ? cleanCode(args[1]) : "";
   if (S.store.mode !== "online") {
     root.innerHTML = `<div class="page-h"><h1>Ranking</h1></div>
-      <div class="panel"><div class="empty"><b>El ranking necesita el modo online</b>
-        Ahora el juego está en modo local: cada uno juega en su navegador. Para competir con amigos hay que conectar
-        Supabase (gratis), como explica el paso 3 del README. Después, cada uno crea su cuenta y se suma a un grupo con un código.</div></div>`;
+      <div class="panel">${empty("podio", "El ranking necesita el modo online", `Ahora el juego está en modo local: cada uno juega en su navegador. Para competir con amigos hay que conectar
+        Supabase (gratis), como explica el paso 3 del README. Después, cada uno crea su cuenta y se suma a un grupo con un código.`)}</div>`;
     return;
   }
   if (S.store.initError) {
-    root.innerHTML = `<div class="panel"><div class="empty"><b>Sin conexión con el servidor</b>${esc(S.store.initError)}</div></div>`;
+    root.innerHTML = `<div class="panel">${empty("podio", "Sin conexión con el servidor", `${esc(S.store.initError)} Recargá la página en un rato.`)}</div>`;
     return;
   }
   if (!S.store.user) {
-    root.innerHTML = `<div class="page-h"><h1>Ranking</h1></div><div class="panel"><div class="empty">
-      <b>${invite ? `Te invitaron a un grupo (código ${esc(invite)})` : "Ingresá para ver el ranking"}</b>
-      ${invite ? "Ingresá o creá tu cuenta, y después confirmá que querés sumarte." : "El ranking es privado: solo compiten los amigos que comparten un código de grupo."}
-      <div style="margin-top:12px"><button class="btn primary" id="rk-login">Ingresar o crear cuenta</button></div></div></div>`;
+    root.innerHTML = `<div class="page-h"><h1>Ranking</h1></div><div class="panel">${empty("podio",
+      invite ? `Te invitaron a un grupo (código ${esc(invite)})` : "Ingresá para ver el ranking",
+      invite ? "Ingresá o creá tu cuenta, y después confirmá que querés sumarte." : "El ranking es privado: solo compiten los amigos que comparten un código de grupo.",
+      `<button class="btn primary" id="rk-login">Ingresar o crear cuenta</button>`)}</div>`;
     root.querySelector("#rk-login").addEventListener("click", () => ctx.openAuth(invite ? "signup" : "login"));
     return;
   }
-  root.innerHTML = `<div class="loading"><div class="spinner"></div>Buscando tus grupos…</div>`;
+  root.innerHTML = loading("Buscando tus grupos…");
   loadGroups(S).then((groups) => {
     if (!location.hash.startsWith("#/ranking")) return;
     const invited = invite && groups.find((x) => x.code === invite);
@@ -346,6 +390,8 @@ export function render(root, ctx, args = []) {
     drawGroup(root, ctx, groups, g);
   }).catch((e) => {
     console.error(e);
-    root.innerHTML = `<div class="banner error"><b>No se pudieron cargar tus grupos.</b> ${esc(errorEs(e))}</div>`;
+    root.innerHTML = `<div class="banner error" style="margin:0"><b>No se pudieron cargar tus grupos.</b> ${esc(errorEs(e))}<br>
+      <button class="btn primary" type="button">Reintentar</button></div>`;
+    root.querySelector("button").addEventListener("click", () => ctx.rerender());
   });
 }

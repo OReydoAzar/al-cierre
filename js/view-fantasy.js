@@ -10,6 +10,7 @@ import { kickoffMs } from "./engine-bets.js";
 import { LEAGUE_SHORT, logoUrl } from "./view-bets.js";
 import { errorEs } from "./store.js";
 import { esc, fmtDate, fmtDateTime, toast } from "./util.js";
+import { closeBtn, empty, isNarrow, loading, setSheet, svg } from "./ui.js";
 
 const SUBS = [["equipo", "Mi equipo"], ["puntos", "Puntos"], ["jugadores", "Jugadores"]];
 const ROWS = ["F", "M", "D", "G"]; // de arriba hacia abajo en la cancha
@@ -109,7 +110,15 @@ let fechaSel = null;
 let topPos = "all";
 let topQuery = "";
 
+let sheetOpen = false; // buscador de jugadores abierto como hoja (celular)
+let escWired = false;
+
 export function destroy() {}
+
+export function leave() {
+  sheetOpen = false;
+  document.getElementById("view").classList.remove("has-dock");
+}
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -211,19 +220,19 @@ function slotHtml(S, i) {
   const pos = FORMATION[i];
   const sel = slotSel === i;
   if (!pid) {
-    return `<button class="fx-slot empty ${sel ? "sel" : ""}" data-slot="${i}"><span class="plus">+</span><span class="nm">${POS_NAME[pos]}</span></button>`;
+    return `<button class="fx-slot empty ${sel ? "sel" : ""}" data-slot="${i}"><span class="fx-badge" aria-hidden="true">+</span><span class="nm">${POS_NAME[pos]}</span></button>`;
   }
   const at = attrsAt(F, pid);
   const t = team(S, at.team);
   const tot = playerTotals().map.get(pid);
   return `<div class="fx-slot ${sel ? "sel" : ""}" data-slot="${i}" role="button" tabindex="0" title="Tocá para cambiarlo">
-    ${logoImg(S, at.team, 26)}<span class="nm">${esc(at.name)}</span><span class="cl">${esc(t.s || t.n)}</span>
+    <span class="fx-badge">${logoImg(S, at.team, 32)}</span><span class="nm">${esc(at.name)}</span><span class="cl">${esc(t.s || t.n)}</span>
     ${tot ? `<span class="pt" title="Puntos en las fechas con datos">${tot.pts} pts</span>` : ""}
-    <button class="x" data-rm="${i}" aria-label="Sacar a ${esc(at.name)}">×</button></div>`;
+    <button class="x-btn x" data-rm="${i}" aria-label="Sacar a ${esc(at.name)}">${svg("cerrar")}</button></div>`;
 }
 
 function pitchHtml(S) {
-  return `<div class="fx-pitch">${ROWS.map((pos) => `<div class="fx-row">${FORMATION.map((p, i) => (p === pos ? slotHtml(S, i) : "")).join("")}</div>`).join("")}</div>`;
+  return `<div class="fx-pitch"><div class="fx-lines" aria-hidden="true"><i></i><i></i></div>${ROWS.map((pos) => `<div class="fx-row">${FORMATION.map((p, i) => (p === pos ? slotHtml(S, i) : "")).join("")}</div>`).join("")}</div>`;
 }
 
 function pickerCandidates(S) {
@@ -269,7 +278,7 @@ function pickerHtml(S) {
   const lgOpts = [`<option value="all">Todas las ligas</option>`, ...PICK_LEAGUES.map((id) =>
     `<option value="${id}" ${pickLg === id ? "selected" : ""}>${esc(PICK_LEAGUE_LABEL[id] || LEAGUE_SHORT[id])}</option>`)].join("");
   const title = slotSel != null && draft[slotSel] ? `Cambiar a ${esc(attrsAt(FD.meta, draft[slotSel]).name)}` : `Elegí ${pickPos === "G" ? "un arquero" : `un ${POS_NAME[pickPos].toLowerCase()}`}`;
-  return `<div class="panel-h"><h3>${title}</h3></div>
+  return `<div class="panel-h"><h3>${title}</h3><span class="chip">${draft.filter(Boolean).length}/11</span>${closeBtn("Cerrar el buscador")}</div>
     <div class="panel-b fx-search">
       <input id="fx-q" type="search" placeholder="Buscar jugador o club" value="${esc(query)}" autocomplete="off">
       <div class="fx-search-row"><div class="seg" id="fx-ppos">${posSeg}</div><select id="fx-lg" aria-label="Liga">${lgOpts}</select></div>
@@ -315,7 +324,12 @@ function equipoHtml(ctx, M) {
       </div>
       <div class="banner" style="margin:12px 0 0">${note}</div>
     </div>
-    <div class="panel slip" id="fx-picker">${pickerHtml(S)}</div>
+    <div class="panel slip sheet" id="fx-picker">${pickerHtml(S)}</div>
+  </div>
+  <div class="sheet-back" id="fx-back"></div>
+  <div class="dock ${can && dirty && filled ? "" : "off"}">
+    <div class="txt"><b>${filled}/11 en la cancha</b><span>${err ? esc(err) : filled < 11 ? `Te faltan ${11 - filled}` : "Cambios sin guardar"}</span></div>
+    ${filled === 11 && !err ? `<button class="btn primary" data-fx-save>Guardar equipo</button>` : `<button class="btn primary" data-fx-next>Elegir jugador</button>`}
   </div>`;
 }
 
@@ -345,7 +359,6 @@ function putPlayer(ctx, pid, { quiet = false } = {}) {
 
 function wireEquipo(root, ctx) {
   const { S } = ctx;
-  const isNarrow = () => matchMedia("(max-width: 1000px)").matches;
   root.querySelectorAll("div[data-slot]").forEach((el) => el.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); el.click(); }
   }));
@@ -354,8 +367,9 @@ function wireEquipo(root, ctx) {
     const i = Number(el.dataset.slot);
     slotSel = slotSel === i ? null : i;
     if (slotSel != null) pickPos = FORMATION[i];
+    sheetOpen = isNarrow() && slotSel != null;
     ctx.rerender();
-    if (slotSel != null && isNarrow()) document.getElementById("fx-picker")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (sheetOpen) document.querySelector("#fx-picker [data-sheet-close]")?.focus();
   }));
   root.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => {
     const i = Number(b.dataset.rm);
@@ -375,6 +389,32 @@ function wireEquipo(root, ctx) {
   wirePicks(root, ctx);
   root.querySelector("#fx-undo")?.addEventListener("click", () => { draft = null; ctx.rerender(); });
   root.querySelector("#fx-clear")?.addEventListener("click", () => { draft = FORMATION.map(() => null); slotSel = 0; pickPos = "G"; ctx.rerender(); });
+
+  // El buscador como hoja (celular)
+  const close = () => {
+    sheetOpen = false;
+    setSheet(root.querySelector("#fx-picker"), root.querySelector("#fx-back"), false);
+  };
+  setSheet(root.querySelector("#fx-picker"), root.querySelector("#fx-back"), sheetOpen);
+  root.querySelector("#fx-picker [data-sheet-close]")?.addEventListener("click", close);
+  root.querySelector("#fx-back")?.addEventListener("click", close);
+  root.querySelector("[data-fx-next]")?.addEventListener("click", () => {
+    const next = draft.findIndex((x) => !x);
+    if (next < 0) return root.querySelector("#fx-picker")?.scrollIntoView();
+    slotSel = next;
+    pickPos = FORMATION[next];
+    sheetOpen = true;
+    ctx.rerender();
+  });
+  root.querySelector("[data-fx-save]")?.addEventListener("click", () => root.querySelector("#fx-save")?.click());
+  if (!escWired) {
+    escWired = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !sheetOpen) return;
+      sheetOpen = false;
+      setSheet(document.getElementById("fx-picker"), document.getElementById("fx-back"), false);
+    });
+  }
   root.querySelector('[data-act="login"]')?.addEventListener("click", () => ctx.openAuth("login"));
   root.querySelector("#fx-save")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
@@ -404,7 +444,9 @@ let currentCtx = null;
 
 function wirePicks(root, ctx) {
   root.querySelectorAll("#fx-list [data-pick]").forEach((b) => b.addEventListener("click", () => {
-    if (putPlayer(ctx, b.dataset.pick)) ctx.rerender();
+    if (!putPlayer(ctx, b.dataset.pick)) return;
+    if (slotSel == null) sheetOpen = false; // equipo completo: se cierra para ver la cancha
+    ctx.rerender();
   }));
 }
 
@@ -445,13 +487,13 @@ function puntosHtml(ctx, M) {
     fechaSel = (withData || F.fechas[F.fechas.length - 1])?.id || null;
   }
   const f = F.fechas.find((x) => x.id === fechaSel);
-  if (!f) return `<div class="panel"><div class="empty">Todavía no hay fechas.</div></div>`;
+  if (!f) return `<div class="panel">${empty("lista", "Todavía no hay fechas", "Aparecen cuando el robot publica la primera.")}</div>`;
   const s = Date.parse(f.s), e = Date.parse(f.e);
   const lu = f.prueba ? rep.latest : lineupFor(rep, s);
   let body;
   if (!lu) {
-    body = `<div class="empty"><b>${f.prueba ? "Todavía no guardaste un equipo" : "No tenías equipo cuando empezó esta fecha"}</b>
-      Armalo en «Mi equipo»: juega desde la fecha siguiente a cuando lo guardes.</div>`;
+    body = empty("camiseta", f.prueba ? "Todavía no guardaste un equipo" : "No tenías equipo cuando empezó esta fecha",
+      "Armalo en «Mi equipo»: juega desde la fecha siguiente a cuando lo guardes.", `<a class="btn primary" href="#/fantasy/equipo">Ir a Mi equipo</a>`);
   } else {
     const data = fd(f.id);
     const res = teamFecha(F, data, lu.ids, s);
@@ -497,7 +539,7 @@ function jugadoresHtml(ctx, M) {
     fechaSel = (withData || F.fechas[F.fechas.length - 1])?.id || null;
   }
   const f = F.fechas.find((x) => x.id === fechaSel);
-  if (!f) return `<div class="panel"><div class="empty">Todavía no hay fechas.</div></div>`;
+  if (!f) return `<div class="panel">${empty("lista", "Todavía no hay fechas", "Aparecen cuando el robot publica la primera.")}</div>`;
   const s = Date.parse(f.s);
   const data = fd(f.id);
   const q = norm(topQuery);
@@ -519,9 +561,10 @@ function jugadoresHtml(ctx, M) {
     const cur = attrsAt(F, p.pid);
     const canAdd = cur && cur.active && !inTeam.has(p.pid);
     return `<tr><td class="num faint">${i + 1}</td>
-      <td><div class="team">${logoImg(S, p.team)}<span class="tn">${esc(p.name)}</span></div></td>
+      <td><div class="team">${logoImg(S, p.team)}<span class="tn">${esc(p.name)}</span></div>
+        <span class="row-sub">${p.pj} PJ · ${p.min}'${p.g ? ` · ${p.g} G` : ""}${p.a ? ` · ${p.a} A` : ""}</span></td>
       <td><span class="fx-pos ${p.pos}">${POS_SHORT[p.pos]}</span></td>
-      <td class="num">${p.pj}</td><td class="num">${p.min}'</td><td class="num">${p.g || ""}</td><td class="num">${p.a || ""}</td>
+      <td class="num wide">${p.pj}</td><td class="num wide">${p.min}'</td><td class="num wide">${p.g || ""}</td><td class="num wide">${p.a || ""}</td>
       <td class="num"><b class="fx-total">${p.pts}</b></td>
       <td>${inTeam.has(p.pid) ? `<span class="chip ok">En tu equipo</span>` : canAdd ? `<button class="btn sm ghost" data-add="${esc(p.pid)}">Elegir</button>` : ""}</td></tr>`;
   }).join("");
@@ -531,9 +574,9 @@ function jugadoresHtml(ctx, M) {
     <div class="filters"><div class="seg" id="fx-tpos">${posSeg}</div>
       <input id="fx-tq" type="search" class="fx-input" placeholder="Buscar jugador o club" value="${esc(topQuery)}" autocomplete="off"></div>
     <div class="panel"><div class="panel-h"><h3>Los que más sumaron · ${esc(fechaLabel(F, f))}</h3></div>
-      ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">#</th><th>Jugador</th><th>Pos</th>
-        <th class="num">PJ</th><th class="num">Min</th><th class="num">G</th><th class="num">A</th><th class="num">Pts</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : `<div class="empty"><b>Todavía no hay estadísticas en esta fecha</b>Aparecen unas horas después de cada partido.</div>`}</div>`;
+      ${list.length ? `<div class="tbl-wrap"><table class="tbl jug-tbl"><thead><tr><th class="num">#</th><th>Jugador</th><th>Pos</th>
+        <th class="num wide">PJ</th><th class="num wide">Min</th><th class="num wide">G</th><th class="num wide">A</th><th class="num">Pts</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : empty("curva", "Todavía no hay estadísticas en esta fecha", "Aparecen unas horas después de cada partido.")}</div>`;
 }
 
 // ---------------------------------------------------------------- Render
@@ -543,8 +586,10 @@ export function render(root, ctx, args) {
   if (args[0] && SUBS.some(([k]) => k === args[0])) sub = args[0];
   if (!FD.meta) {
     root.innerHTML = FD.error
-      ? `<div class="page-h"><h1>Fantasy</h1></div><div class="banner error" style="margin:0"><b>No se pudieron cargar los datos del fantasy.</b> ${esc(FD.error)}</div>`
-      : `<div class="loading"><div class="spinner"></div>Cargando jugadores y estadísticas…</div>`;
+      ? `<div class="page-h"><h1>Fantasy</h1></div><div class="banner error" style="margin:0"><b>No se pudieron cargar los datos del fantasy.</b> ${esc(FD.error)}<br>
+          <button class="btn primary" type="button" id="fx-retry">Reintentar</button></div>`
+      : loading("Cargando jugadores y estadísticas…");
+    root.querySelector("#fx-retry")?.addEventListener("click", () => { FD.error = null; ctx.rerender(); });
     if (!FD.error) {
       loadFantasy().then(() => {
         if (location.hash.startsWith("#/fantasy")) ctx.rerender();
@@ -567,7 +612,9 @@ export function render(root, ctx, args) {
     <nav class="subtabs">${SUBS.map(([k, l]) => `<a href="#/fantasy/${k}" class="${sub === k ? "active" : ""}">${l}${k === "equipo" && M.dirty ? ` <span class="count" title="Cambios sin guardar">!</span>` : ""}</a>`).join("")}</nav>
     <div id="fx-content">${content}</div>`;
 
+  root.classList.toggle("has-dock", sub === "equipo" && !!root.querySelector(".dock:not(.off)"));
   if (sub === "equipo") wireEquipo(root, ctx);
+  else sheetOpen = false;
   root.querySelectorAll("[data-fsel]").forEach((b) => b.addEventListener("click", () => { fechaSel = b.dataset.fsel; ctx.rerender(); }));
   root.querySelectorAll("#fx-tpos [data-tpos]").forEach((b) => b.addEventListener("click", () => { topPos = b.dataset.tpos; ctx.rerender(); }));
   const tq = root.querySelector("#fx-tq");

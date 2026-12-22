@@ -3,6 +3,7 @@ import { createStore, errorEs } from "./store.js";
 import { indexPrices, replayStocks } from "./engine-stocks.js";
 import { indexEvents, replayBets } from "./engine-bets.js";
 import { esc, fmtDateTime, h, toast } from "./util.js";
+import { svg } from "./ui.js";
 import * as Stocks from "./view-stocks.js";
 import * as Bets from "./view-bets.js";
 import * as Fantasy from "./view-fantasy.js";
@@ -92,8 +93,14 @@ function render() {
   const { name, args } = parseRoute();
   const root = document.getElementById("view");
   if (current && current.destroy) current.destroy();
+  if (current && current !== VIEWS[name]) current.leave?.();
   current = VIEWS[name];
-  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === name));
+  document.body.classList.remove("sheet-open");
+  document.querySelectorAll("#tabs a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.tab === name);
+    if (a.dataset.tab === name) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
   try {
     current.render(root, ctx, args);
   } catch (e) {
@@ -109,8 +116,9 @@ function setupTheme() {
   const btn = document.getElementById("theme-btn");
   const paint = () => {
     const light = document.documentElement.dataset.theme === "light";
-    btn.textContent = light ? "🌙 Oscuro" : "☀️ Claro";
+    btn.innerHTML = `${svg(light ? "luna" : "sol")}<span>${light ? "Oscuro" : "Claro"}</span>`;
     btn.title = light ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+    btn.setAttribute("aria-label", btn.title);
     document.querySelector('meta[name="theme-color"]').content = light ? "#ffffff" : "#0a0e14";
   };
   btn.addEventListener("click", () => {
@@ -128,13 +136,15 @@ function setupTheme() {
 function renderChrome() {
   const box = document.getElementById("userbox");
   const st = S.store;
+  // En pantallas anchas van los botones sueltos; en el celular, uno solo con la inicial que abre "Tu cuenta".
+  const acct = () => `<button class="btn ghost acct" data-act="account" aria-label="Tu cuenta"><i>${esc(st.user.nickname.slice(0, 1).toUpperCase())}</i><span>${esc(st.user.nickname)}</span></button>`;
   if (st.mode === "local") {
-    box.innerHTML = `<span class="who">Modo local · <b>${esc(st.user.nickname)}</b></span>
-      <button class="btn sm ghost" data-act="nick">Apodo</button>`;
+    box.innerHTML = `<span class="who wide">Modo local · <b>${esc(st.user.nickname)}</b></span>
+      <button class="btn sm ghost wide" data-act="nick">Apodo</button>${acct()}`;
   } else if (st.user) {
-    box.innerHTML = `<span class="who">Hola, <b>${esc(st.user.nickname)}</b></span>
-      <button class="btn sm ghost" data-act="nick">Apodo</button>
-      <button class="btn sm ghost" data-act="logout">Salir</button>`;
+    box.innerHTML = `<span class="who wide">Hola, <b>${esc(st.user.nickname)}</b></span>
+      <button class="btn sm ghost wide" data-act="nick">Apodo</button>
+      <button class="btn sm ghost wide" data-act="logout">Salir</button>${acct()}`;
   } else {
     box.innerHTML = `<button class="btn sm primary" data-act="login">Ingresar</button>`;
   }
@@ -143,6 +153,7 @@ function renderChrome() {
     await st.signOut();
   });
   box.querySelector('[data-act="nick"]')?.addEventListener("click", openNick);
+  box.querySelector('[data-act="account"]')?.addEventListener("click", openAccount);
 
   const banners = [];
   if (st.initError) {
@@ -165,7 +176,7 @@ function modal(title, bodyHtml, onMount) {
   const root = document.getElementById("modal-root");
   const el = h(`<div class="modal-back">
     <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <div class="panel-h"><h3>${esc(title)}</h3><button class="close" aria-label="Cerrar">×</button></div>
+      <div class="panel-h"><h3>${esc(title)}</h3><button class="x-btn close" aria-label="Cerrar">×</button></div>
       <div class="panel-b">${bodyHtml}</div>
     </div></div>`);
   const close = () => { el.remove(); document.removeEventListener("keydown", onKey); };
@@ -231,6 +242,19 @@ function openAuth(mode = "login") {
   });
 }
 
+function openAccount() {
+  const st = S.store;
+  const online = st.mode === "online";
+  modal("Tu cuenta", `<div class="acct-list">
+      <p>${online ? "Hola, " : "Modo local · "}<b>${esc(st.user.nickname)}</b></p>
+      <button class="btn block" data-go="nick">Cambiar apodo</button>
+      ${online ? `<button class="btn ghost block" data-go="out">Salir</button>` : ""}
+    </div>`, (el, close) => {
+    el.querySelector('[data-go="nick"]').addEventListener("click", () => { close(); openNick(); });
+    el.querySelector('[data-go="out"]')?.addEventListener("click", async () => { close(); await st.signOut(); });
+  });
+}
+
 function openNick() {
   modal("Cambiar apodo", `
     <form id="nick-form">
@@ -266,8 +290,10 @@ async function boot() {
     S.store = store;
   } catch (e) {
     console.error(e);
-    root.innerHTML = `<div class="banner error"><b>No se pudieron cargar los datos.</b> ${esc(e.message)}<br>
-      Si estás abriendo el archivo directamente, usá un servidor (ver README) o la página publicada.</div>`;
+    root.innerHTML = `<div class="banner error" style="margin:0"><b>No se pudieron cargar los datos.</b> ${esc(e.message)}<br>
+      Revisá tu conexión y probá de nuevo. Si estás abriendo el archivo directamente, usá un servidor (ver README) o la página publicada.<br>
+      <button class="btn primary" type="button">Reintentar</button></div>`;
+    root.querySelector("button").addEventListener("click", () => location.reload());
     return;
   }
   await reloadActions();

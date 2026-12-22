@@ -7,6 +7,7 @@ import { errorEs } from "./store.js";
 import {
   EPS, cls, esc, fmtDate, fmtDateTime, fmtIsoDay, fmtMoney, fmtPct, fmtPrice, fmtTime, fmtUnits, lastLE, toast,
 } from "./util.js";
+import { empty } from "./ui.js";
 
 const ICON = {
   SPX: ["S&P", "#2563eb"], NDX: ["NDQ", "#4f46e5"], NVDA: ["NVDA", "#4d7c0f"], AAPL: ["AAPL", "#6b7280"],
@@ -21,10 +22,17 @@ let range = 183;
 let showSMA = true;
 let side = "buy";
 let charts = [];
+let onScroll = null; // muestra la barra de comprar/vender cuando el ticket no está a la vista
+
+export function leave() {
+  document.getElementById("view").classList.remove("has-dock");
+}
 
 export function destroy() {
   charts.forEach((c) => c.destroy());
   charts = [];
+  if (onScroll) removeEventListener("scroll", onScroll);
+  onScroll = null;
 }
 
 export function icon(id) {
@@ -108,7 +116,7 @@ function watchHtml(S) {
     if (A.cat !== cat) { cat = A.cat; html += `<div class="wl-group">${esc(cat)}</div>`; }
     const s = assetStats(A);
     const has = (held.get(A.id)?.units || 0) > 0;
-    html += `<div class="wl-item ${A.id === sel ? "active" : ""}" data-asset="${A.id}" title="${esc(A.name)}">
+    html += `<div class="wl-item ${A.id === sel ? "active" : ""}" data-asset="${A.id}" title="${esc(A.name)}" role="button" tabindex="0">
       ${icon(A.id)}
       <div style="min-width:0"><div class="wl-name">${esc(A.name)}${has ? '<span class="wl-held" title="Lo tenés en cartera"></span>' : ""}</div><div class="wl-sym">${esc(A.sym)}</div></div>
       ${sparkline(A.c.slice(-30), { w: 46 })}
@@ -208,11 +216,13 @@ function ticketHtml(ctx, A) {
 
 function portfolioHtml(S, pf) {
   if (!pf.positions.length) {
-    return `<div class="empty"><b>Todavía no tenés inversiones</b>Elegí un activo de la lista, poné un monto y comprá.
-      ${S.stocks.instant ? "La compra se hace en el momento, al último precio publicado." : "La orden se ejecuta al cierre del mercado."}</div>`;
+    return empty("cartera", "Todavía no tenés inversiones", `Elegí un activo de la lista, poné un monto y comprá.
+      ${S.stocks.instant ? "La compra se hace en el momento, al último precio publicado." : "La orden se ejecuta al cierre del mercado."}`,
+      `<button class="btn primary" data-trade="buy">Hacer mi primera compra</button>`);
   }
   const rows = pf.positions.map((p) => `<tr class="clickable" data-asset="${p.id}">
-      <td><div class="asset-cell">${icon(p.id)}<div><div class="nm">${esc(p.name)}</div><div class="sy">${fmtUnits(p.units)} u.</div></div></div></td>
+      <td><div class="asset-cell">${icon(p.id)}<div><div class="nm">${esc(p.name)}</div><div class="sy">${fmtUnits(p.units)} u.</div>
+        <span class="row-sub">prom. ${fmtPrice(p.avg)} · hoy <span class="${cls(p.dayPct)}">${fmtPct(p.dayPct)}</span></span></div></div></td>
       <td class="num">${fmtPrice(p.avg)}</td><td class="num">${fmtPrice(p.price)}</td>
       <td class="num ${cls(p.dayPct)}">${fmtPct(p.dayPct)}</td>
       <td class="num"><b>${fmtMoney(p.value)}</b></td>
@@ -231,7 +241,7 @@ function portfolioHtml(S, pf) {
 
 function historyHtml(S) {
   const list = [...S.stocks.orders].sort((a, b) => b.ts - a.ts).slice(0, 150);
-  if (!list.length) return `<div class="empty">Acá vas a ver todas tus órdenes.</div>`;
+  if (!list.length) return empty("lista", "Sin órdenes todavía", "Acá vas a ver todas tus órdenes.");
   return `<div class="tbl-wrap"><table class="tbl">
     <thead><tr><th>Creada</th><th>Operación</th><th>Activo</th><th class="num">Monto / unidades</th><th class="num">Precio de cierre</th><th class="num">Resultado</th><th>Estado</th></tr></thead>
     <tbody>${list.map((o) => {
@@ -256,7 +266,7 @@ export function render(root, ctx, args) {
   if (args[0] && S.assets.has(args[0].toUpperCase())) sel = args[0].toUpperCase();
   if (!S.assets.has(sel) || !S.assets.get(sel).c.length) sel = [...S.assets.values()].find((a) => a.c.length)?.id;
   const A = S.assets.get(sel);
-  if (!A) { root.innerHTML = `<div class="empty"><b>Sin cotizaciones todavía</b>El robot diario aún no descargó precios.</div>`; return; }
+  if (!A) { root.innerHTML = empty("velas", "Sin cotizaciones todavía", "El robot diario aún no descargó precios. Volvé a entrar en un rato."); return; }
   const pf = portfolio(S.stocks, S.assets);
   const series = valueSeries(S.stocks, S.assets);
   const spx = S.assets.get("SPX");
@@ -273,14 +283,19 @@ export function render(root, ctx, args) {
       <div class="panel ticket" id="ticket">${ticketHtml(ctx, A)}</div>
     </div>
     <div class="grid-2">
-      <div class="panel"><div class="panel-h"><h3>Mi cartera</h3></div><div class="panel-b flush">${portfolioHtml(S, pf)}</div></div>
+      <div class="panel"><div class="panel-h"><h3>Mi cartera</h3></div><div class="panel-b flush holdings">${portfolioHtml(S, pf)}</div></div>
       <div class="panel"><div class="panel-h"><h3>Rendimiento contra el S&amp;P 500</h3><span class="sp"></span>
         <span class="faint" style="font-size:12px"><span class="legend-dot" style="background:#f5b83d"></span>Vos <span class="legend-dot" style="background:#5aa9ff;margin-left:8px"></span>S&amp;P 500</span></div>
-        ${series.length >= 2 ? `<div class="chart-box small" id="perf"></div>` : `<div class="empty"><b>Sin historia todavía</b>Cuando se ejecute tu primera orden vas a ver acá si le estás ganando al índice.</div>`}</div>
+        ${series.length >= 2 ? `<div class="chart-box small" id="perf"></div>` : empty("curva", "Sin historia todavía", "Cuando se ejecute tu primera orden vas a ver acá si le estás ganando al índice.")}</div>
     </div>
     <div class="panel" style="margin-top:16px"><div class="panel-h"><h3>Historial de órdenes</h3><span class="sp"></span>
       ${local && S.stocks.orders.length ? `<button class="btn sm ghost" id="reset">Reiniciar cartera (modo local)</button>` : ""}</div>
-      <div class="panel-b flush">${historyHtml(S)}</div></div>`;
+      <div class="panel-b flush">${historyHtml(S)}</div></div>
+    <div class="dock off" id="trade-dock">
+      <div class="txt"><b>${esc(A.name)}</b><span>${fmtPrice(A.c[A.c.length - 1])}</span></div>
+      <button class="btn sell" data-trade="sell">Vender</button><button class="btn buy" data-trade="buy">Comprar</button>
+    </div>`;
+  root.classList.add("has-dock");
 
   // Gráfico de velas
   const markers = S.stocks.orders
@@ -316,8 +331,25 @@ export function render(root, ctx, args) {
   }
 
   // Selección de activo
-  root.querySelectorAll("[data-asset]").forEach((el) => el.addEventListener("click", () => {
-    location.hash = `#/inversiones/${el.dataset.asset}`;
+  root.querySelectorAll("[data-asset]").forEach((el) => {
+    el.addEventListener("click", () => { location.hash = `#/inversiones/${el.dataset.asset}`; });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); }
+    });
+  });
+
+  const ticket = root.querySelector("#ticket");
+  const dock = root.querySelector("#trade-dock");
+  // Arriba de todo no aparece, para no tapar el gráfico
+  onScroll = () => {
+    const r = ticket.getBoundingClientRect();
+    dock.classList.toggle("off", scrollY < 160 || (r.top < innerHeight - 180 && r.bottom > 80));
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  requestAnimationFrame(() => onScroll?.());
+  root.querySelectorAll("[data-trade]").forEach((b) => b.addEventListener("click", () => {
+    ticket.querySelector(`[data-side="${b.dataset.trade}"]`).click();
+    ticket.scrollIntoView({ behavior: "smooth", block: "start" });
   }));
   // En celular la lista es horizontal: mostrar el activo elegido
   const watch = root.querySelector("#watch");

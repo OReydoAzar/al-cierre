@@ -6,6 +6,7 @@ import { isOpen as isOpenAt, kickoffMs, legOdds, teamForm, timeTbd } from "./eng
 import { lineChart } from "./charts.js";
 import { errorEs } from "./store.js";
 import { EPS, artDateKey, cls, esc, fmtDate, fmtDateTime, fmtDayLong, fmtMoney, fmtNum, fmtOdds, fmtPct, fmtTime, toast } from "./util.js";
+import { closeBtn, empty, setSheet, svg } from "./ui.js";
 
 export const LEAGUE_ORDER = ["arg.1", "conmebol.libertadores", "uefa.champions", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
 export const LEAGUE_SHORT = {
@@ -32,6 +33,8 @@ let tablaPrev = false;
 let resaltar = null; // equipos a sombrear en la tabla (se borra al salir de Tablas)
 let resLg = "all";
 let charts = [];
+let sheetOpen = false; // cupón abierto como hoja (celular)
+let escWired = false;
 
 // En pantalla se cierra 1 minuto antes del inicio: la hora que vale es la del servidor
 // y así una apuesta de último segundo no queda rechazada por la demora de la red.
@@ -39,6 +42,11 @@ const UI_MARGIN_MS = 60000;
 const isOpen = (ev, now = Date.now()) => isOpenAt(ev, now + UI_MARGIN_MS);
 const koTxt = (ev) => (timeTbd(ev) ? "A conf." : fmtTime(kickoffMs(ev)));
 const KO_TBD_TITLE = "Horario a confirmar: se puede apostar hasta las 23:59 del día anterior";
+
+export function leave() {
+  sheetOpen = false;
+  document.getElementById("view").classList.remove("has-dock");
+}
 
 export function destroy() {
   charts.forEach((c) => c.destroy());
@@ -152,7 +160,7 @@ function matchHtml(S, ev, form, mine, now, showLeague) {
   }
   return `<div class="match">
     <div class="m-time"><div class="t"${timeTbd(ev) ? ` title="${KO_TBD_TITLE}"` : ""}>${koTxt(ev)}</div><a class="lg lg-link" href="#/apuestas/tablas" data-vlg="${esc(ev.lg)}" data-vh="${esc(ev.h)}" data-va="${esc(ev.a)}" title="Ver la tabla de la liga con estos equipos resaltados">${esc(LEAGUE_TINY[ev.lg] || ev.lg)}</a>
-      ${mine.has(ev.id) ? `<div style="margin-top:4px"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
+      ${mine.has(ev.id) ? `<div class="mine"><span class="chip wait" title="Tenés una apuesta en este partido">Apostaste</span></div>` : ""}</div>
     <div class="m-teams">${teamHtml(S, ev.h, { form: form.get(ev.h), lg: ev.lg })}${teamHtml(S, ev.a, { form: form.get(ev.a), lg: ev.lg })}</div>
     ${right}
   </div>`;
@@ -182,15 +190,28 @@ function partidosHtml(ctx) {
     const cupMsg = league === "conmebol.libertadores"
       ? "La Libertadores se juega de febrero a noviembre: los partidos aparecen cuando se publica el calendario."
       : league === "uefa.champions" ? "La Champions se juega entre semana (martes, miércoles y a veces jueves)." : "";
-    body = `<div class="empty"><b>No hay partidos ${showAll ? "en los próximos días" : "abiertos para apostar"}</b>
-      ${cupMsg || (showAll ? "" : "Las cuotas de apertura aparecen unos días antes de cada partido. Probá con «Todos» para ver el calendario.")}</div>`;
+    body = empty("boleta", `No hay partidos ${showAll ? "en los próximos días" : "abiertos para apostar"}`,
+      cupMsg || (showAll ? "" : "Las cuotas de apertura aparecen unos días antes de cada partido. Probá con «Todos» para ver el calendario."));
   }
   return `<div class="filters">${leagueChips(S, league, "lg", counts)}<span class="sp"></span>
       <div class="seg" id="show-seg"><button data-all="0" class="${!showAll ? "active" : ""}">Abiertos</button><button data-all="1" class="${showAll ? "active" : ""}">Todos</button></div></div>
     <div class="grid-bets">
       <div class="panel panel-b flush">${body}</div>
-      <div class="panel slip" id="slip">${slipHtml(ctx)}</div>
-    </div>`;
+      <div class="panel slip boleta sheet" id="slip">${slipHtml(ctx)}</div>
+    </div>
+    <div class="sheet-back" id="slip-back"></div>
+    ${dockHtml(ctx)}`;
+}
+
+/** Barra flotante del celular: aparece cuando hay algo en el cupón. */
+function dockHtml(ctx) {
+  const n = slip.length;
+  if (!n) return "";
+  const odds = slip.map((x) => legOdds(ctx.S.events.get(x.e), x.m, x.s));
+  const txt = n === 1 ? pickText(ctx.S, ctx.S.events.get(slip[0].e), slip[0].m, slip[0].s) : `${n} selecciones`;
+  const sub2 = n === 1 ? `cuota ${fmtOdds(odds[0])}` : `combinada: cuota ${fmtOdds(odds.reduce((a, b) => a * b, 1))}`;
+  return `<div class="dock"><div class="txt"><b>${esc(txt)}</b><span>${esc(sub2)}</span></div>
+    <button class="btn primary" id="slip-open">${svg("boleta")}Ver cupón</button></div>`;
 }
 
 function slipHtml(ctx) {
@@ -198,7 +219,8 @@ function slipHtml(ctx) {
   const now = Date.now();
   slip = slip.filter((x) => isOpen(S.events.get(x.e), now));
   if (!slip.length) {
-    return `<div class="panel-h"><h3>Cupón</h3></div>
+    return `<div class="panel-h"><h3>Cupón</h3>${closeBtn("Cerrar el cupón")}</div>
+      <div class="stubs" aria-hidden="true"><i></i><i></i></div>
       <div class="empty"><b>Tu cupón está vacío</b>Tocá una cuota para agregarla. Con varias, elegís si van como apuestas simples o como una combinada.</div>`;
   }
   const n = slip.length;
@@ -213,10 +235,10 @@ function slipHtml(ctx) {
     const ev = S.events.get(x.e);
     return `<div class="slip-item"><div style="min-width:0"><div class="pk">${esc(pickText(S, ev, x.m, x.s))}</div>
       <div class="mt">${esc(matchTitle(S, ev))} · ${esc(timeTbd(ev) ? `${fmtDate(kickoffMs(ev))} (horario a confirmar)` : fmtDateTime(kickoffMs(ev)))}</div></div>
-      <span class="od">${fmtOdds(odds[i])}</span><button class="x" data-rm="${i}" aria-label="Quitar">×</button></div>`;
+      <span class="od">${fmtOdds(odds[i])}</span><button class="x-btn" data-rm="${i}" aria-label="Quitar">${svg("cerrar")}</button></div>`;
   }).join("");
   const can = ctx.canPlay();
-  return `<div class="panel-h"><h3>Cupón</h3><span class="chip">${n}</span><span class="sp"></span><button class="btn sm ghost" id="slip-clear">Vaciar</button></div>
+  return `<div class="panel-h"><h3>Cupón</h3><span class="chip">${n}</span><span class="sp"></span><button class="btn sm ghost" id="slip-clear">Vaciar</button>${closeBtn("Cerrar el cupón")}</div>
     ${items}
     <div class="panel-b">
       ${n > 1 ? `<div class="seg" id="mode-seg" style="margin-bottom:12px"><button data-mode="simple" class="${m === "simple" ? "active" : ""}">${n} simples</button>
@@ -239,9 +261,11 @@ function wireSlip(root, ctx) {
   const box = root.querySelector("#slip");
   if (!box) return;
   const redraw = () => { box.innerHTML = slipHtml(ctx); wireSlip(root, ctx); };
-  box.querySelector("#slip-clear")?.addEventListener("click", () => { slip = []; ctx.rerender(); });
+  box.querySelector("[data-sheet-close]")?.addEventListener("click", () => openSlip(root, false));
+  box.querySelector("#slip-clear")?.addEventListener("click", () => { slip = []; sheetOpen = false; ctx.rerender(); });
   box.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => {
     slip.splice(Number(b.dataset.rm), 1);
+    if (!slip.length) sheetOpen = false;
     ctx.rerender();
   }));
   box.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; redraw(); }));
@@ -279,12 +303,20 @@ function wireSlip(root, ctx) {
       toast(m === "simple" && n > 1 ? `${n} apuestas registradas. ¡Suerte!` : "Apuesta registrada. ¡Suerte!", "ok");
       slip = [];
       stake = "";
+      sheetOpen = false;
       ctx.rerender();
     } catch (err) {
       toast(errorEs(err), "err");
       btn.disabled = false;
     }
   });
+}
+
+function openSlip(root, open) {
+  sheetOpen = open;
+  setSheet(root.querySelector("#slip"), root.querySelector("#slip-back"), open);
+  if (open) root.querySelector("#slip [data-sheet-close]")?.focus();
+  else root.querySelector("#slip-open")?.focus();
 }
 
 // ------------------------------------------------------------------ Mis apuestas
@@ -319,7 +351,7 @@ function betCard(S, b) {
   return `<div class="bet-card">
     <div class="bet-top">${STATUS_CHIP[b.status] || ""}<span class="ty">${combo ? `Combinada (${b.legs.length})` : "Simple"}</span>
       <span class="faint" style="font-size:12px">${esc(fmtDateTime(b.ts))}</span><span class="sp"></span>
-      <span class="muted" style="font-size:12px">cuota</span> <b class="num">${fmtOdds(b.odds)}</b></div>
+      <span class="nowrap"><span class="muted" style="font-size:12px">cuota</span> <b class="num odd">${fmtOdds(b.odds)}</b></span></div>
     ${legs}
     <div class="bet-bottom"><span>Apostado <b>${fmtMoney(b.stake)}</b></span><span>${pay}</span>
       ${b.status === "ganada" ? `<span>Ganancia <b class="up">${fmtMoney(b.payout - b.stake, { sign: true })}</b></span>` : ""}</div>
@@ -339,9 +371,10 @@ function misHtml(ctx) {
       <button data-f="all" class="${misFilter === "all" ? "active" : ""}">Todas</button></div>
       <span class="sp"></span>${best ? `<span class="muted">Mejor acierto: <b class="up">${fmtMoney(best.profit, { sign: true })}</b> con cuota ${fmtOdds(best.odds)}</span>` : ""}</div>
     <div class="grid-2" style="margin-top:0">
-      <div class="panel">${list.length ? list.map((b) => betCard(S, b)).join("") : `<div class="empty"><b>${misFilter === "pend" ? "No tenés apuestas pendientes" : "Nada por acá todavía"}</b>Andá a «Partidos» y tocá una cuota.</div>`}</div>
+      ${list.length ? `<div class="bet-list">${list.map((b) => betCard(S, b)).join("")}</div>` : `<div class="panel">${empty("boleta", misFilter === "pend" ? "No tenés apuestas pendientes" : "Nada por acá todavía",
+        "Andá a «Partidos» y tocá una cuota.", `<a class="btn primary" href="#/apuestas/partidos">Ver partidos</a>`)}</div>`}
       <div class="panel"><div class="panel-h"><h3>Ganancia acumulada</h3></div>
-        ${S.bets.series.length ? `<div class="chart-box small" id="pl"></div>` : `<div class="empty">Cuando se resuelva tu primera apuesta vas a ver acá tu evolución.</div>`}</div>
+        ${S.bets.series.length ? `<div class="chart-box small" id="pl"></div>` : empty("curva", "Todavía sin evolución", "Cuando se resuelva tu primera apuesta vas a ver acá tu evolución.")}</div>
     </div>`;
 }
 
@@ -353,7 +386,7 @@ function tablasHtml(ctx) {
   const form = tablaPrev ? null : teamForm(S.data.football); // la forma es solo de la temporada en curso
   let body;
   if (!data || !data.groups?.length) {
-    body = `<div class="panel"><div class="empty">No hay tabla disponible para esta liga.</div></div>`;
+    body = `<div class="panel">${empty("lista", "No hay tabla disponible para esta liga", "Probá con otra liga o con la temporada anterior.")}</div>`;
   } else {
     body = data.groups.map((g) => {
       const zones = new Map();
@@ -363,14 +396,14 @@ function tablasHtml(ctx) {
         const hl = !tablaPrev && resaltar && resaltar.lg === tablaLg && (r.t === resaltar.h || r.t === resaltar.a);
         return `<tr${hl ? ' class="hl"' : ""}><td class="pos">${r.nc ? `<i style="background:${esc(r.nc)}"></i>` : ""}${r.pos ?? ""}</td>
           <td><div class="team">${t.logo ? `<img src="${esc(logoUrl(t.logo))}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span class="tn">${esc(t.n)}</span></div></td>
+          <td class="num"><b>${r.pts ?? ""}</b></td>
           <td class="num">${r.pj ?? ""}</td><td class="num">${r.g ?? ""}</td><td class="num">${r.e ?? ""}</td><td class="num">${r.p ?? ""}</td>
-          <td class="num">${r.gf ?? ""}</td><td class="num">${r.gc ?? ""}</td><td class="num ${cls(r.dg || 0)}">${r.dg > 0 ? "+" : ""}${r.dg ?? ""}</td>
-          <td class="num"><b>${r.pts ?? ""}</b></td>${form ? `<td>${formHtml(form.get(r.t))}</td>` : ""}</tr>`;
+          <td class="num">${r.gf ?? ""}</td><td class="num">${r.gc ?? ""}</td><td class="num ${cls(r.dg || 0)}">${r.dg > 0 ? "+" : ""}${r.dg ?? ""}</td>${form ? `<td>${formHtml(form.get(r.t))}</td>` : ""}</tr>`;
       }).join("");
       return `<div class="panel standings" style="margin-bottom:16px">
         <div class="panel-h"><h3>${esc(g.name || LEAGUE_SHORT[tablaLg])}</h3><span class="sp"></span><span class="faint" style="font-size:12px">${esc(data.season || "")}</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Equipo</th><th class="num">PJ</th><th class="num">G</th><th class="num">E</th><th class="num">P</th>
-          <th class="num">GF</th><th class="num">GC</th><th class="num">DG</th><th class="num">Pts</th>${form ? "<th>Forma</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Equipo</th><th class="num">Pts</th><th class="num">PJ</th><th class="num">G</th><th class="num">E</th><th class="num">P</th>
+          <th class="num">GF</th><th class="num">GC</th><th class="num">DG</th>${form ? "<th>Forma</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>
         ${zones.size ? `<div class="zones">${[...zones].map(([d, c]) => `<span><i style="background:${esc(c)}"></i>${esc(d)}</span>`).join("")}</div>` : ""}
       </div>`;
     }).join("");
@@ -418,7 +451,7 @@ function resultadosHtml(ctx) {
     body += `<div class="match res"><div class="m-time"><div class="t">${fmtTime(ko)}</div>${resLg === "all" ? `<div class="lg">${esc(LEAGUE_TINY[e.lg])}</div>` : ""}</div>
       <div class="m-teams">${teamHtml(S, e.h, { score: e.hs, lose: e.hs < e.as })}${teamHtml(S, e.a, { score: e.as, lose: e.as < e.hs })}</div>${right}</div>`;
   }
-  if (!list.length) body = `<div class="empty">No hay resultados recientes para mostrar.</div>`;
+  if (!list.length) body = empty("lista", "No hay resultados recientes", "Elegí otra liga, o volvé después del próximo partido.");
   return `<div class="filters">${leagueChips(S, resLg, "rlg")}</div><div class="panel">${body}</div>`;
 }
 
@@ -467,6 +500,23 @@ export function render(root, ctx, args) {
     ctx.rerender();
   }));
   wireSlip(root, ctx);
+
+  // El cupón como hoja (celular)
+  root.classList.toggle("has-dock", sub === "partidos" && slip.length > 0);
+  if (sub !== "partidos" || !slip.length) sheetOpen = false;
+  setSheet(root.querySelector("#slip"), root.querySelector("#slip-back"), sheetOpen);
+  root.querySelector("#slip-open")?.addEventListener("click", () => openSlip(root, true));
+  root.querySelector("#slip-back")?.addEventListener("click", () => openSlip(root, false));
+  if (!escWired) {
+    escWired = true;
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) openSlip(document.getElementById("view"), false); });
+  }
+
+  // La fila de ligas se desliza: que la elegida quede a la vista
+  root.querySelectorAll(".filters .chips").forEach((c) => {
+    const on = c.querySelector(".active");
+    if (on && c.scrollWidth > c.clientWidth) c.scrollLeft = Math.max(0, on.offsetLeft - 12);
+  });
 
   if (sub === "mis" && S.bets.series.length) {
     let lastT = 0;

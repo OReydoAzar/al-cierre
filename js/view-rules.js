@@ -2,6 +2,7 @@
 import { CONFIG } from "./config.js";
 import { MAX_PER_CLUB, PTS } from "./engine-fantasy.js";
 import { fmtMoney } from "./util.js";
+import { svg } from "./ui.js";
 
 const sg = (x) => (x > 0 ? `+${x}` : `${x}`);
 
@@ -11,14 +12,15 @@ export function render(root, ctx) {
   const instant = ctx?.instantStocks?.() ?? true;
   root.innerHTML = `<div class="rules">
     <div class="page-h"><h1>Cómo se juega</h1></div>
+    <nav class="rules-nav" aria-label="Ir a una parte de las reglas"></nav>
 
-    <section><h2>La idea</h2>
+    <section><h2>${svg("libro")}La idea</h2>
       <p>Son dos juegos separados, cada uno con su propio capital ficticio: <b>Inversiones</b> (${fmtMoney(CONFIG.STOCKS_INITIAL, { decimals: 0 })})
       y <b>Apuestas</b> (${fmtMoney(CONFIG.BETS_INITIAL, { decimals: 0 })}). Gana el que más hace crecer su capital. No hay dinero real en juego.</p>
       <p>Todo se resuelve con <b>precios y resultados reales</b> de cierre, que se publican una vez por día.</p>
     </section>
 
-    <section><h2>Inversiones</h2>
+    <section><h2>${svg("velas")}Inversiones</h2>
       <ul>
         <li>Podés invertir en 13 activos: S&amp;P 500, Nasdaq 100, NVIDIA, Apple, Microsoft, Alphabet, Amazon, Tesla, MercadoLibre, oro, petróleo, Bitcoin y Ethereum. Lo que no invertís queda en efectivo (no rinde).</li>
         <li>Hay dos modos${instant ? " (ahora estás en el <b>libre</b>)" : " (ahora estás en el de <b>competición</b>)"}:
@@ -42,7 +44,7 @@ export function render(root, ctx) {
       </ul>
     </section>
 
-    <section><h2>Apuestas</h2>
+    <section><h2>${svg("boleta")}Apuestas</h2>
       <ul>
         <li>Partidos de Argentina (Liga Profesional), Inglaterra (Premier League), España (LaLiga), Italia (Serie A), Alemania (Bundesliga) y Francia (Ligue 1), más la <b>Champions League</b> y la <b>Copa Libertadores</b>.</li>
         <li>En los mata-mata de las copas el 1X2 también es a los 90 minutos: si el partido de vuelta va a alargue o penales, cuenta como empate (no importa quién pase de ronda).</li>
@@ -62,7 +64,7 @@ export function render(root, ctx) {
       </ul>
     </section>
 
-    <section><h2>Fantasy</h2>
+    <section><h2>${svg("camiseta")}Fantasy</h2>
       <ul>
         <li>Armás un equipo de 11 en <b>4-4-2</b>: 1 arquero, 4 defensores, 4 volantes y 2 delanteros. <b>Sin presupuesto</b>:
           podés elegir a cualquier jugador de las 6 ligas, la Champions o la Libertadores, con un <b>máximo de ${MAX_PER_CLUB} por club</b>. No hay capitán.</li>
@@ -90,7 +92,7 @@ export function render(root, ctx) {
       </ul>
     </section>
 
-    <section><h2>Ranking y juego limpio</h2>
+    <section><h2>${svg("podio")}Ranking y juego limpio</h2>
       <ul>
         <li><b>El ranking es por grupos privados.</b> Alguien crea un grupo y comparte el código; solo compiten entre sí los que lo ponen.
           Podés estar en varios grupos (por ejemplo, amigos y trabajo) y salir cuando quieras. Nadie de afuera ve tus jugadas.</li>
@@ -101,9 +103,20 @@ export function render(root, ctx) {
       </ul>
     </section>
 
-    <section><h2>De dónde salen los datos</h2>
+    <section><h2>${svg("lista")}De dónde salen los datos</h2>
       <p>Precios de cierre: Yahoo Finance. Partidos, resultados, tablas, planteles, estadísticas de jugadores y cuotas: ESPN (cuotas de DraftKings). Un robot los descarga varias veces por día.
       Puede haber demoras o errores de las fuentes. Esto es un juego: no es asesoramiento financiero ni una casa de apuestas.</p>
     </section>
   </div>`;
+
+  // Índice: botones (no anclas, porque el # de la dirección elige la sección del juego)
+  const nav = root.querySelector(".rules-nav");
+  root.querySelectorAll(".rules section").forEach((sec) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip-btn";
+    b.textContent = sec.querySelector("h2").textContent;
+    b.addEventListener("click", () => sec.scrollIntoView({ behavior: "smooth", block: "start" }));
+    nav.appendChild(b);
+  });
 }
